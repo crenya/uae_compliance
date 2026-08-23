@@ -1,0 +1,23 @@
+{
+ "creation": "2026-08-23 00:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-08-23 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UAE Compliance",
+ "name": "e-invoicing-sync",
+ "owner": "Administrator",
+ "page_name": "e-invoicing-sync",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Accounts Manager"
+  }
+ ],
+ "standard": "Yes",
+ "system_page": 0,
+ "title": "E-Invoicing Sync"
+}

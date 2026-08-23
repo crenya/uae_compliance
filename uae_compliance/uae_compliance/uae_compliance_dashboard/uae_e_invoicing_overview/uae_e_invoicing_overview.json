@@ -1,0 +1,41 @@
+{
+ "cards": [
+  {
+   "card": "Accepted E-Invoices"
+  },
+  {
+   "card": "Accepted With Warnings E-Invoices"
+  },
+  {
+   "card": "Rejected E-Invoices"
+  },
+  {
+   "card": "Resend E-Invoices"
+  },
+  {
+   "card": "Ready For Batch E-Invoices"
+  }
+ ],
+ "charts": [
+  {
+   "chart": "E-Invoice Integration Statistics",
+   "width": "Full"
+  },
+  {
+   "chart": "E-Invoice Integration Log Status",
+   "width": "Full"
+  }
+ ],
+ "creation": "2026-08-23 00:00:00.000000",
+ "dashboard_name": "UAE E-Invoicing Overview",
+ "docstatus": 0,
+ "doctype": "Dashboard",
+ "idx": 0,
+ "is_default": 0,
+ "is_standard": 1,
+ "modified": "2026-08-23 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "UAE Compliance",
+ "name": "UAE E-Invoicing Overview",
+ "owner": "Administrator"
+}

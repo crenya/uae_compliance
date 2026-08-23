@@ -4,6 +4,10 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
+# Our fixtures create the UAE masters; ERPNext's generic Customer test records trip a
+# MariaDB-version bug in the Loyalty Program lookup, so skip dependency auto-creation.
+test_ignore = ['Customer', 'Sales Invoice', 'Company', 'Supplier']
+
 from uae_compliance.tests.fixtures import make_sales_invoice, make_test_masters
 from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import (
 	UAESalesInvoiceAdditionalFields,

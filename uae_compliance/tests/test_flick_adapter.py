@@ -28,8 +28,13 @@ class TestFlickAdapter(FrappeTestCase):
 	def setUp(self):
 		clear_token(get_settings().name)
 
+	def settings(self):
+		s = get_settings()
+		s.asp_base_url = BASE  # never depend on whatever URL the site is configured with
+		return s
+
 	def adapter(self) -> FlickAdapter:
-		return get_adapter(get_settings())
+		return get_adapter(self.settings())
 
 	def model(self, **kw):
 		return build_model(make_sales_invoice(submit=False, **kw), get_settings())
@@ -110,7 +115,7 @@ class TestFlickAdapter(FrappeTestCase):
 
 	@responses.activate
 	def test_api_key_auth(self):
-		s = get_settings()
+		s = self.settings()
 		s.auth_method = 'API Key'
 		s.api_key = 'XK'
 		responses.add(responses.POST, f'{BASE}/v1/{PID}/documents', json={'data': {'id': 'DOC-3'}}, status=200)

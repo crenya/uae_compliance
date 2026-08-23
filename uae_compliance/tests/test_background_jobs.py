@@ -22,7 +22,7 @@ class TestBackgroundJobs(FrappeTestCase):
 
 	def setUp(self):
 		# isolate from records created by other test classes
-		frappe.db.sql("update `tabUAE Sales Invoice Additional Fields` set integration_status='Accepted' where docstatus=0")
+		frappe.db.sql("update `tabUAE Sales Invoice Additional Fields` set integration_status='Accepted' where docstatus<2")
 
 	def test_sync_submits_pending_latest_only(self):
 		ready = get_latest_siaf(make_sales_invoice().name)
@@ -62,8 +62,14 @@ class TestBackgroundJobs(FrappeTestCase):
 		self.assertEqual(result, {'attempted': 2, 'submitted': 1})
 
 	def test_sync_submitted_statuses(self):
+		# A Submitted record is a *submitted* document (docstatus 1) — the poller must select those, not drafts.
 		s = get_latest_siaf(make_sales_invoice().name)
-		s.db_set({'integration_status': 'Submitted', 'document_id': 'DOC-1'})
+		s.db_set({'integration_status': 'Submitted', 'document_id': 'DOC-1', 'allow_submit': 1})
+		s.reload()
+		s.submit()
+		self.assertEqual(s.docstatus, 1)
+		draft = get_latest_siaf(make_sales_invoice().name)
+		draft.db_set({'integration_status': 'Submitted', 'document_id': 'DOC-2'})  # inconsistent draft: must be ignored
 		with patch.object(background_jobs, 'poll_siaf_status', return_value='Accepted') as poll, patch.object(background_jobs.frappe.db, 'commit'):
 			result = background_jobs.sync_submitted_statuses()
 		poll.assert_called_once_with(s.name)

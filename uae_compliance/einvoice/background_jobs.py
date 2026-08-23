@@ -17,8 +17,8 @@ SIAF = 'UAE Sales Invoice Additional Fields'
 JOB_ID = 'uae_compliance.sync_e_invoices'
 
 
-def _pending(statuses, after_creation=None, limit=100):
-	"""Latest draft SIAFs in `statuses`, paged by a creation-datetime cursor.
+def _pending(statuses, after_creation=None, limit=100, docstatus=0):
+	"""Latest SIAFs in `statuses` (draft for submission; submitted for polling), paged by a creation-datetime cursor.
 
 	A cursor (not OFFSET) is used because each submit changes a row's status and
 	would shift numeric offsets, skipping records."""
@@ -26,7 +26,7 @@ def _pending(statuses, after_creation=None, limit=100):
 	query = (
 		frappe.qb.from_(siaf)
 		.select(siaf.name, siaf.creation)
-		.where((siaf.docstatus == 0) & (siaf.is_latest == 1) & siaf.integration_status.isin(list(statuses)))
+		.where((siaf.docstatus == docstatus) & (siaf.is_latest == 1) & siaf.integration_status.isin(list(statuses)))
 		.orderby(siaf.creation, order=Order.asc)
 		.orderby(siaf.name, order=Order.asc)
 		.limit(limit)
@@ -64,7 +64,7 @@ def sync_submitted_statuses(batch_size: int = 100) -> dict:
 	checked = updated = 0
 	cursor = None
 	while True:
-		rows = _pending(POLLABLE, cursor, batch_size)
+		rows = _pending(POLLABLE, cursor, batch_size, docstatus=1)  # Submitted records are docstatus 1
 		if not rows:
 			break
 		for row in rows:

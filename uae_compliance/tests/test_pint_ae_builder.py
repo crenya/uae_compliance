@@ -1,0 +1,90 @@
+# Copyright (c) 2026, sammish and contributors
+# For license information, please see license.txt
+
+from frappe.tests.utils import FrappeTestCase
+from lxml import etree
+
+from uae_compliance.einvoice.output_model import build_model
+from uae_compliance.einvoice.pint_ae_builder import CUSTOMIZATION_ID, PROFILE_ID, build_invoice_xml, validate_against_xsd
+from uae_compliance.tests.fixtures import ABBR, ITEM, SELLER_TRN, get_settings, make_sales_invoice, make_test_masters
+
+NS = {
+	'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
+	'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
+}
+RETURN_ITEMS = [{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}]
+
+
+class TestPintAeBuilder(FrappeTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		make_test_masters()
+
+	def xml(self, **kw) -> str:
+		si = make_sales_invoice(submit=False, **kw)
+		return build_invoice_xml(build_model(si, get_settings()))
+
+	def root(self, **kw):
+		return etree.fromstring(self.xml(**kw).encode())
+
+	def test_header_identifiers(self):
+		root = self.root()
+		self.assertTrue(root.tag.endswith('}Invoice'))
+		self.assertEqual(root.findtext('cbc:CustomizationID', namespaces=NS), CUSTOMIZATION_ID)
+		self.assertEqual(root.findtext('cbc:ProfileID', namespaces=NS), PROFILE_ID)
+		self.assertEqual(root.findtext('cbc:ProfileExecutionID', namespaces=NS), '00000000')
+		self.assertEqual(root.findtext('cbc:InvoiceTypeCode', namespaces=NS), '380')
+		self.assertEqual(root.findtext('cbc:DocumentCurrencyCode', namespaces=NS), 'AED')
+		self.assertEqual(root.findtext('cbc:TaxCurrencyCode', namespaces=NS), 'AED')
+		self.assertEqual(root.findtext('cbc:IssueDate', namespaces=NS), '2026-08-20')
+
+	def test_parties(self):
+		root = self.root()
+		ep = root.find('cac:AccountingSupplierParty/cac:Party/cbc:EndpointID', NS)
+		self.assertEqual(ep.get('schemeID'), '0235')
+		self.assertEqual(ep.text, SELLER_TRN)
+		self.assertEqual(root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID', namespaces=NS), SELLER_TRN)
+		self.assertEqual(root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID', namespaces=NS), 'VAT')
+		self.assertEqual(root.findtext('cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cbc:CountrySubentity', namespaces=NS), 'DXB')
+		self.assertEqual(root.findtext('cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode', namespaces=NS), 'AE')
+		legal = root.find('cac:AccountingCustomerParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID', NS)
+		self.assertEqual((legal.get('schemeAgencyID'), legal.text), ('TL', 'CN-1234567'))
+
+	def test_amounts_two_decimals(self):
+		root = self.root()
+		self.assertEqual(root.findtext('cac:TaxTotal/cbc:TaxAmount', namespaces=NS), '10.00')
+		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cbc:TaxableAmount', namespaces=NS), '200.00')
+		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent', namespaces=NS), '5')
+		self.assertEqual(root.findtext('cac:LegalMonetaryTotal/cbc:PayableAmount', namespaces=NS), '210.00')
+		self.assertEqual(root.find('cac:LegalMonetaryTotal/cbc:PayableAmount', NS).get('currencyID'), 'AED')
+		self.assertEqual(root.findtext('cac:InvoiceLine/cbc:InvoicedQuantity', namespaces=NS), '2')
+		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Price/cbc:PriceAmount', namespaces=NS), '100.00')
+		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode', namespaces=NS), '998313')
+
+	def test_reverse_charge_zero_tax(self):
+		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
+		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cbc:TaxAmount', namespaces=NS), '0.00')
+		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID', namespaces=NS), 'AE')
+		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory/cbc:ID', namespaces=NS), 'AE')
+
+	def test_transaction_flags_in_profile_execution_id(self):
+		root = self.root(uae_transaction_export=1)
+		self.assertEqual(root.findtext('cbc:ProfileExecutionID', namespaces=NS), '00000001')
+
+	def test_credit_note_root_and_billing_reference(self):
+		original = make_sales_invoice()
+		xml = self.xml(is_return=1, return_against=original.name, uae_credit_note_reason_code='CN01', items=RETURN_ITEMS)
+		root = etree.fromstring(xml.encode())
+		self.assertTrue(root.tag.endswith('}CreditNote'))
+		self.assertEqual(root.findtext('cbc:CreditNoteTypeCode', namespaces=NS), '381')
+		self.assertEqual(root.findtext('cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID', namespaces=NS), original.name)
+		self.assertEqual(root.findtext('cac:CreditNoteLine/cbc:CreditedQuantity', namespaces=NS), '1')
+		self.assertEqual(validate_against_xsd(xml), [])
+
+	def test_schema_valid(self):
+		self.assertEqual(validate_against_xsd(self.xml()), [])
+
+	def test_schema_invalid_is_reported(self):
+		bad = self.xml().replace('<cbc:ID>', '<cbc:Bogus>', 1).replace('</cbc:ID>', '</cbc:Bogus>', 1)
+		self.assertTrue(validate_against_xsd(bad))

@@ -43,6 +43,7 @@ def make_test_masters():
 			'links': [{'link_doctype': 'Customer', 'link_name': CUSTOMER}]}).insert(ignore_permissions=True)
 	ensure('Item', ITEM, {'doctype': 'Item', 'item_code': ITEM, 'item_name': ITEM, 'item_group': '_Test Item Group', 'stock_uom': 'Nos',
 		'is_stock_item': 0, 'uae_item_type_code': 'S', 'uae_sac_code': '998313'})
+	frappe.db.set_value('Company', COMPANY, {'round_off_account': f'Round Off - {ABBR}', 'round_off_cost_center': f'Main - {ABBR}'}, update_modified=False)
 	ensure('Account', f'VAT 5% - {ABBR}', {'doctype': 'Account', 'account_name': 'VAT 5%', 'parent_account': f'Duties and Taxes - {ABBR}',
 		'company': COMPANY, 'account_type': 'Tax'})
 	ensure('Account', f'Debtors USD - {ABBR}', {'doctype': 'Account', 'account_name': 'Debtors USD', 'parent_account': f'Accounts Receivable - {ABBR}',

@@ -1,0 +1,208 @@
+# Copyright (c) 2026, sammish and contributors
+# For license information, please see license.txt
+
+"""Render a UAEInvoice model as PINT AE (UBL 2.1) XML.
+
+Spec: Peppol PINT AE Billing v1.1.x (https://docs.peppol.eu/poac/ae/pint-ae/bis/).
+Element order follows the UBL 2.1 XSD sequence exactly — the bundled schemas
+are used by validate_against_xsd() and by the test-suite.
+"""
+
+from __future__ import annotations
+
+import os
+from decimal import Decimal
+
+from lxml import etree
+
+from uae_compliance.einvoice.output_model import UAEInvoice
+
+CUSTOMIZATION_ID = 'urn:peppol:pint:billing-1@ae-1'
+PROFILE_ID = 'urn:peppol:bis:billing'
+ENDPOINT_SCHEME = '0235'
+TAX_SCHEME = 'VAT'
+LOCAL_CURRENCY = 'AED'
+
+NS_INVOICE = 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2'
+NS_CREDIT_NOTE = 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2'
+NS_CAC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2'
+NS_CBC = 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2'
+
+XSD_DIR = os.path.join(os.path.dirname(__file__), 'xsd', 'maindoc')
+_schemas: dict[str, etree.XMLSchema] = {}
+
+
+def _cbc(parent, tag: str, text, **attrs):
+	el = etree.SubElement(parent, f'{{{NS_CBC}}}{tag}', **{k: v for k, v in attrs.items() if v})
+	el.text = str(text)
+	return el
+
+
+def _cac(parent, tag: str):
+	return etree.SubElement(parent, f'{{{NS_CAC}}}{tag}')
+
+
+def _amount(parent, tag: str, value: Decimal, currency: str):
+	return _cbc(parent, tag, f'{value:.2f}', currencyID=currency)
+
+
+def _percent(value: Decimal) -> str:
+	return f'{value.normalize():f}' if value != value.to_integral() else str(int(value))
+
+
+def _qty(value: Decimal) -> str:
+	return f'{value.normalize():f}' if value != value.to_integral() else str(int(value))
+
+
+def build_invoice_xml(model: UAEInvoice) -> str:
+	credit = model.is_credit_note
+	root_ns = NS_CREDIT_NOTE if credit else NS_INVOICE
+	root = etree.Element(f'{{{root_ns}}}{"CreditNote" if credit else "Invoice"}', nsmap={None: root_ns, 'cac': NS_CAC, 'cbc': NS_CBC})
+	cur = model.currency
+
+	_cbc(root, 'CustomizationID', CUSTOMIZATION_ID)
+	_cbc(root, 'ProfileID', PROFILE_ID)
+	_cbc(root, 'ProfileExecutionID', model.profile_execution_id)
+	_cbc(root, 'ID', model.id)
+	if model.uuid:
+		_cbc(root, 'UUID', model.uuid)
+	_cbc(root, 'IssueDate', model.issue_date.isoformat())
+	_cbc(root, 'IssueTime', model.issue_time)
+	if credit:
+		# CreditNote XSD sequence: IssueTime, TaxPointDate, CreditNoteTypeCode, Note, DocumentCurrencyCode ...
+		_cbc(root, 'TaxPointDate', model.tax_point_date.isoformat())
+		_cbc(root, 'CreditNoteTypeCode', model.invoice_type_code)
+		if model.note:
+			_cbc(root, 'Note', model.note)
+	else:
+		# Invoice XSD sequence: IssueTime, DueDate, InvoiceTypeCode, Note, TaxPointDate, DocumentCurrencyCode ...
+		_cbc(root, 'DueDate', model.due_date.isoformat())
+		_cbc(root, 'InvoiceTypeCode', model.invoice_type_code)
+		if model.note:
+			_cbc(root, 'Note', model.note)
+		_cbc(root, 'TaxPointDate', model.tax_point_date.isoformat())
+	_cbc(root, 'DocumentCurrencyCode', cur)
+	_cbc(root, 'TaxCurrencyCode', LOCAL_CURRENCY)
+	_cbc(root, 'BuyerReference', model.buyer_reference)
+	if credit and model.billing_reference_id:
+		ref = _cac(_cac(root, 'BillingReference'), 'InvoiceDocumentReference')
+		_cbc(ref, 'ID', model.billing_reference_id)
+		if model.billing_reference_date:
+			_cbc(ref, 'IssueDate', model.billing_reference_date)
+
+	_party(root, 'AccountingSupplierParty', model.seller)
+	_party(root, 'AccountingCustomerParty', model.buyer)
+
+	_cbc(_cac(root, 'PaymentMeans'), 'PaymentMeansCode', model.payment_means_code)
+
+	if model.exchange_rate is not None and cur != LOCAL_CURRENCY:
+		rate = _cac(root, 'TaxExchangeRate')
+		_cbc(rate, 'SourceCurrencyCode', cur)
+		_cbc(rate, 'TargetCurrencyCode', LOCAL_CURRENCY)
+		_cbc(rate, 'CalculationRate', f'{model.exchange_rate:f}')
+
+	if model.allowance_total_amount > 0:
+		ac = _cac(root, 'AllowanceCharge')
+		_cbc(ac, 'ChargeIndicator', 'false')
+		_cbc(ac, 'AllowanceChargeReason', 'Discount')
+		_amount(ac, 'Amount', model.allowance_total_amount, cur)
+		first = model.tax_subtotals[0] if model.tax_subtotals else None
+		_tax_category(ac, 'TaxCategory', first.category if first else 'S', first.rate if first else Decimal('5'))
+
+	tax_total = _cac(root, 'TaxTotal')
+	_amount(tax_total, 'TaxAmount', model.tax_amount, cur)
+	for sub in model.tax_subtotals:
+		st = _cac(tax_total, 'TaxSubtotal')
+		_amount(st, 'TaxableAmount', sub.taxable_amount, cur)
+		_amount(st, 'TaxAmount', sub.tax_amount, cur)
+		exemption = next((ln.exemption_reason_code for ln in model.lines if ln.vat_category == sub.category and ln.exemption_reason_code), '')
+		_tax_category(st, 'TaxCategory', sub.category, sub.rate, exemption)
+
+	total = _cac(root, 'LegalMonetaryTotal')
+	_amount(total, 'LineExtensionAmount', model.line_extension_amount, cur)
+	_amount(total, 'TaxExclusiveAmount', model.tax_exclusive_amount, cur)
+	_amount(total, 'TaxInclusiveAmount', model.tax_inclusive_amount, cur)
+	if model.allowance_total_amount > 0:
+		_amount(total, 'AllowanceTotalAmount', model.allowance_total_amount, cur)
+	if model.rounding_amount:
+		_amount(total, 'PayableRoundingAmount', model.rounding_amount, cur)
+	_amount(total, 'PayableAmount', model.payable_amount, cur)
+
+	for ln in model.lines:
+		line = _cac(root, 'CreditNoteLine' if credit else 'InvoiceLine')
+		_cbc(line, 'ID', ln.id)
+		_cbc(line, 'CreditedQuantity' if credit else 'InvoicedQuantity', _qty(ln.quantity), unitCode=_unit_code(ln.uom))
+		_amount(line, 'LineExtensionAmount', ln.net_amount, cur)
+		item = _cac(line, 'Item')
+		if ln.description:
+			_cbc(item, 'Description', ln.description)
+		_cbc(item, 'Name', ln.name)
+		for code, list_id in ((ln.hs_code, 'HS'), (ln.sac_code, 'SAC')):
+			if code:
+				_cbc(_cac(item, 'CommodityClassification'), 'ItemClassificationCode', code, listID=list_id)
+		_tax_category(item, 'ClassifiedTaxCategory', ln.vat_category, ln.vat_rate)
+		_amount(_cac(line, 'Price'), 'PriceAmount', ln.unit_price, cur)
+
+	return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode()
+
+
+def _unit_code(uom: str) -> str:
+	"""UN/ECE Rec 20 code; ERPNext UOMs are free text so fall back to C62 (unit)."""
+	mapping = {'nos': 'C62', 'unit': 'C62', 'each': 'EA', 'kg': 'KGM', 'litre': 'LTR', 'meter': 'MTR', 'hour': 'HUR', 'box': 'BX', 'pcs': 'C62'}
+	return mapping.get((uom or '').lower(), uom if uom and uom.isupper() and len(uom) <= 3 else 'C62')
+
+
+def _party(parent, tag: str, party):
+	container = _cac(parent, tag)
+	el = _cac(container, 'Party')
+	if party.peppol_id:
+		scheme, _, identifier = party.peppol_id.partition(':')
+		_cbc(el, 'EndpointID', identifier or scheme, schemeID=scheme if identifier else ENDPOINT_SCHEME)
+	for scheme_code, id_value in party.additional_ids:
+		_cbc(_cac(el, 'PartyIdentification'), 'ID', id_value, schemeID=scheme_code)
+	_cbc(_cac(el, 'PartyName'), 'Name', party.name)
+	if party.address:
+		addr = _cac(el, 'PostalAddress')
+		a = party.address
+		if a.street:
+			_cbc(addr, 'StreetName', a.street)
+		if a.additional_street:
+			_cbc(addr, 'AdditionalStreetName', a.additional_street)
+		if a.city:
+			_cbc(addr, 'CityName', a.city)
+		if a.postal_zone:
+			_cbc(addr, 'PostalZone', a.postal_zone)
+		if a.emirate:
+			_cbc(addr, 'CountrySubentity', a.emirate)
+		if a.country_code:
+			_cbc(_cac(addr, 'Country'), 'IdentificationCode', a.country_code)
+	if party.trn:
+		pts = _cac(el, 'PartyTaxScheme')
+		_cbc(pts, 'CompanyID', party.trn)
+		_cbc(_cac(pts, 'TaxScheme'), 'ID', TAX_SCHEME)
+	legal = _cac(el, 'PartyLegalEntity')
+	_cbc(legal, 'RegistrationName', party.name)
+	if party.legal_registration_number:
+		_cbc(legal, 'CompanyID', party.legal_registration_number, schemeAgencyID=party.legal_registration_type)
+	return el
+
+
+def _tax_category(parent, tag: str, code: str, percent: Decimal, exemption_reason_code: str = ''):
+	cat = _cac(parent, tag)
+	_cbc(cat, 'ID', code)
+	_cbc(cat, 'Percent', _percent(percent))
+	if exemption_reason_code and code in ('E', 'O', 'AE', 'Z'):
+		_cbc(cat, 'TaxExemptionReasonCode', exemption_reason_code)
+	_cbc(_cac(cat, 'TaxScheme'), 'ID', TAX_SCHEME)
+	return cat
+
+
+def validate_against_xsd(xml: str) -> list[str]:
+	"""Return XSD error messages (empty list == schema-valid)."""
+	doc = etree.fromstring(xml.encode() if isinstance(xml, str) else xml)
+	key = 'UBL-CreditNote-2.1.xsd' if doc.tag.endswith('}CreditNote') else 'UBL-Invoice-2.1.xsd'
+	if key not in _schemas:
+		_schemas[key] = etree.XMLSchema(etree.parse(os.path.join(XSD_DIR, key)))
+	schema = _schemas[key]
+	schema.validate(doc)
+	return [str(e.message) for e in schema.error_log]

@@ -1,0 +1,359 @@
+# Copyright (c) 2026, sammish and contributors
+# For license information, please see license.txt
+
+"""ASP-agnostic invoice model built from a Sales Invoice.
+
+One source of truth for both the PINT AE XML builder and provider payloads.
+All money is Decimal quantised to 2 dp (AED); validation rules mirror the
+PINT AE / UAE MoF mandatory-field requirements and are reported as a list of
+"RULE-ID: message" strings so the UI can show them all at once.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+
+import frappe
+from frappe.utils import cint, flt
+
+VAT_CATEGORIES = ('S', 'Z', 'E', 'O', 'AE')
+TRANSACTION_FLAGS = (
+	'free_trade_zone',
+	'deemed_supply',
+	'profit_margin',
+	'summary',
+	'continuous_supply',
+	'disclosed_agent',
+	'ecommerce',
+	'export',
+)
+DEFAULT_STANDARD_RATE = Decimal('5')
+DEFAULT_PAYMENT_MEANS = '30'  # UNTDID 4461: credit transfer
+LOCAL_CURRENCY = 'AED'
+LOCAL_COUNTRY_CODE = 'AE'
+
+
+def q2(value) -> Decimal:
+	return Decimal(str(value or 0)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+
+
+def q6(value) -> Decimal:
+	return Decimal(str(value or 0)).quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)
+
+
+def category_code(label: str | None) -> str:
+	"""'Standard (S)' -> 'S'; blank -> 'S'."""
+	label = (label or '').strip()
+	if not label:
+		return 'S'
+	return label.rsplit('(', 1)[-1].rstrip(')').strip() if '(' in label else label
+
+
+class InvoiceValidationError(Exception):
+	def __init__(self, errors):
+		self.errors = list(errors)
+		super().__init__('; '.join(self.errors))
+
+
+@dataclass(frozen=True)
+class Address:
+	street: str
+	additional_street: str
+	city: str
+	postal_zone: str
+	emirate: str
+	country_code: str
+
+
+@dataclass(frozen=True)
+class Party:
+	name: str
+	trn: str
+	peppol_id: str
+	legal_registration_type: str
+	legal_registration_number: str
+	address: Address | None
+	additional_ids: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class InvoiceLine:
+	id: str
+	name: str
+	description: str
+	quantity: Decimal
+	uom: str
+	unit_price: Decimal
+	net_amount: Decimal
+	vat_category: str
+	vat_rate: Decimal
+	tax_amount: Decimal
+	item_type_code: str
+	hs_code: str
+	sac_code: str
+	exemption_reason_code: str
+	rcm_nature_code: str
+
+
+@dataclass(frozen=True)
+class TaxSubtotal:
+	category: str
+	rate: Decimal
+	taxable_amount: Decimal
+	tax_amount: Decimal
+
+
+@dataclass(frozen=True)
+class UAEInvoice:
+	id: str
+	uuid: str
+	issue_date: date
+	issue_time: str
+	due_date: date
+	tax_point_date: date
+	invoice_type_code: str
+	currency: str
+	exchange_rate: Decimal | None
+	profile_execution_id: str
+	buyer_reference: str
+	billing_reference_id: str
+	billing_reference_date: str
+	credit_note_reason_code: str
+	note: str
+	payment_means_code: str
+	seller: Party
+	buyer: Party
+	lines: tuple[InvoiceLine, ...]
+	tax_subtotals: tuple[TaxSubtotal, ...]
+	line_extension_amount: Decimal
+	tax_exclusive_amount: Decimal
+	tax_inclusive_amount: Decimal
+	allowance_total_amount: Decimal
+	tax_amount: Decimal
+	rounding_amount: Decimal
+	payable_amount: Decimal
+
+	@property
+	def is_credit_note(self) -> bool:
+		return self.invoice_type_code in ('381', '81')
+
+
+# --------------------------------------------------------------------------- build
+
+
+def build_model(si, settings) -> UAEInvoice:
+	"""si: Sales Invoice document; settings: UAE E-Invoicing Settings document."""
+	standard_rate = _standard_rate(si)
+	lines = tuple(_line(idx, item, si, standard_rate) for idx, item in enumerate(si.get('items') or [], start=1))
+	subtotals = _subtotals(lines)
+	tax_amount = q2(sum((s.tax_amount for s in subtotals), Decimal('0')))
+	line_extension = q2(sum((ln.net_amount for ln in lines), Decimal('0')))
+	tax_exclusive = q2(abs(flt(si.get('net_total'))))
+	tax_inclusive = q2(tax_exclusive + tax_amount)
+	rounding = q2(abs(flt(si.get('rounding_adjustment')))) if not cint(si.get('disable_rounded_total')) else q2(0)
+	all_out_of_scope = bool(lines) and all(ln.vat_category == 'O' for ln in lines)
+	is_return = cint(si.get('is_return'))
+	if is_return:
+		type_code = '81' if all_out_of_scope else '381'
+	else:
+		type_code = '480' if all_out_of_scope else '380'
+	ref = si.get('return_against') or ''
+	ref_date = frappe.db.get_value('Sales Invoice', ref, 'posting_date') if ref else None
+	posting_date = _as_date(si.get('posting_date'))
+
+	return UAEInvoice(
+		id=si.get('name') or '',
+		uuid='',
+		issue_date=posting_date,
+		issue_time=str(si.get('posting_time') or '00:00:00').split('.')[0],
+		due_date=_as_date(si.get('due_date')) or posting_date,
+		tax_point_date=_as_date(si.get('uae_tax_point_date')) or posting_date,
+		invoice_type_code=type_code,
+		currency=si.get('currency') or LOCAL_CURRENCY,
+		exchange_rate=None if (si.get('currency') or LOCAL_CURRENCY) == LOCAL_CURRENCY else q6(si.get('conversion_rate')),
+		profile_execution_id=''.join('1' if cint(si.get(f'uae_transaction_{f}')) else '0' for f in TRANSACTION_FLAGS),
+		buyer_reference=si.get('po_no') or si.get('name') or '',
+		billing_reference_id=ref,
+		billing_reference_date=str(ref_date or ''),
+		credit_note_reason_code=si.get('uae_credit_note_reason_code') or '',
+		note=si.get('remarks') or '',
+		payment_means_code=_payment_means(si),
+		seller=_seller(si, settings),
+		buyer=_buyer(si),
+		lines=lines,
+		tax_subtotals=subtotals,
+		line_extension_amount=line_extension,
+		tax_exclusive_amount=tax_exclusive,
+		tax_inclusive_amount=tax_inclusive,
+		allowance_total_amount=q2(abs(flt(si.get('discount_amount')))),
+		tax_amount=tax_amount,
+		rounding_amount=rounding,
+		payable_amount=q2(tax_inclusive + rounding),
+	)
+
+
+def _as_date(value):
+	if not value:
+		return None
+	return value if isinstance(value, date) else frappe.utils.getdate(value)
+
+
+def _standard_rate(si) -> Decimal:
+	for tax in si.get('taxes') or []:
+		if flt(tax.get('rate')) > 0:
+			return Decimal(str(tax.get('rate')))
+	return DEFAULT_STANDARD_RATE
+
+
+def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
+	template = item.get('item_tax_template')
+	tpl = frappe.db.get_value(
+		'Item Tax Template', template, ['uae_vat_category', 'uae_vat_exemption_reason_code', 'uae_rcm_nature_code'], as_dict=True
+	) if template else None
+	category = category_code(item.get('uae_vat_category') or (tpl and tpl.uae_vat_category) or si.get('uae_vat_category'))
+	rate = standard_rate if category == 'S' else Decimal('0')
+	net = q2(abs(flt(item.get('amount'))))
+	tax = q2(net * rate / 100) if category == 'S' else q2(0)
+	codes = frappe.db.get_value('Item', item.get('item_code'), ['uae_item_type_code', 'uae_hs_code', 'uae_sac_code'], as_dict=True) or {}
+	return InvoiceLine(
+		id=str(idx),
+		name=item.get('item_name') or item.get('item_code') or '',
+		description=item.get('description') or item.get('item_name') or '',
+		quantity=Decimal(str(abs(flt(item.get('qty'))))),
+		uom=item.get('uom') or item.get('stock_uom') or 'C62',
+		unit_price=q2(abs(flt(item.get('rate')))),
+		net_amount=net,
+		vat_category=category,
+		vat_rate=rate,
+		tax_amount=tax,
+		item_type_code=codes.get('uae_item_type_code') or '',
+		hs_code=codes.get('uae_hs_code') or '',
+		sac_code=codes.get('uae_sac_code') or '',
+		exemption_reason_code=(tpl and tpl.uae_vat_exemption_reason_code) or si.get('uae_vat_exemption_reason_code') or '',
+		rcm_nature_code=(tpl and tpl.uae_rcm_nature_code) or si.get('uae_rcm_nature_code') or '',
+	)
+
+
+def _subtotals(lines) -> tuple[TaxSubtotal, ...]:
+	groups: dict[tuple[str, Decimal], list[Decimal]] = {}
+	for ln in lines:
+		groups.setdefault((ln.vat_category, ln.vat_rate), [Decimal('0'), Decimal('0')])
+		groups[(ln.vat_category, ln.vat_rate)][0] += ln.net_amount
+		groups[(ln.vat_category, ln.vat_rate)][1] += ln.tax_amount
+	return tuple(
+		TaxSubtotal(category=cat, rate=rate, taxable_amount=q2(taxable), tax_amount=q2(tax))
+		for (cat, rate), (taxable, tax) in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1]))
+	)
+
+
+def _payment_means(si) -> str:
+	for row in si.get('payments') or []:
+		code = frappe.db.get_value('Mode of Payment', row.get('mode_of_payment'), 'uae_payment_means_code')
+		if code:
+			return code
+	return DEFAULT_PAYMENT_MEANS
+
+
+def _country_code(country: str | None) -> str:
+	if not country:
+		return ''
+	return (frappe.db.get_value('Country', country, 'code') or '').upper()
+
+
+def _address(name: str | None) -> Address | None:
+	if not name:
+		return None
+	a = frappe.db.get_value(
+		'Address', name, ['address_line1', 'address_line2', 'city', 'pincode', 'uae_emirate', 'country'], as_dict=True
+	)
+	if not a:
+		return None
+	return Address(
+		street=a.address_line1 or '',
+		additional_street=a.address_line2 or '',
+		city=a.city or '',
+		postal_zone=a.pincode or '',
+		emirate=a.uae_emirate or '',
+		country_code=_country_code(a.country),
+	)
+
+
+def _seller(si, settings) -> Party:
+	from erpnext.setup.doctype.company.company import get_default_company_address
+
+	company = si.get('company')
+	return Party(
+		name=frappe.db.get_value('Company', company, 'company_name') or company or '',
+		trn=settings.get('trn') or '',
+		peppol_id=settings.get('peppol_participant_id') or '',
+		legal_registration_type=settings.get('legal_registration_type') or '',
+		legal_registration_number=settings.get('legal_registration_number') or '',
+		address=_address(si.get('company_address') or get_default_company_address(company)),
+		additional_ids=tuple((row.scheme_code, row.id_value) for row in settings.get('additional_seller_ids') or []),
+	)
+
+
+def _buyer(si) -> Party:
+	customer = si.get('customer')
+	c = frappe.db.get_value(
+		'Customer',
+		customer,
+		['customer_name', 'tax_id', 'uae_peppol_id', 'uae_legal_registration_type', 'uae_legal_registration_number', 'customer_primary_address'],
+		as_dict=True,
+	) or frappe._dict()
+	return Party(
+		name=si.get('customer_name') or c.customer_name or customer or '',
+		trn=(si.get('tax_id') or c.tax_id or '').strip(),
+		peppol_id=c.uae_peppol_id or '',
+		legal_registration_type=c.uae_legal_registration_type or '',
+		legal_registration_number=c.uae_legal_registration_number or '',
+		address=_address(si.get('customer_address') or c.customer_primary_address),
+	)
+
+
+# --------------------------------------------------------------------------- validate
+
+
+def validate_model(m: UAEInvoice) -> list[str]:
+	errors: list[str] = []
+
+	def rule(rule_id: str, message: str):
+		errors.append(f'{rule_id}: {message}')
+
+	if not (m.seller.trn.isdigit() and len(m.seller.trn) == 15):
+		rule('IBR-SELLER-TRN', 'Seller TRN must be 15 digits')
+	if not m.seller.peppol_id:
+		rule('IBR-SELLER-PEPPOL', 'Seller Peppol participant ID is required')
+	if not m.buyer.name:
+		rule('IBR-BUYER-NAME', 'Buyer legal name is required')
+	if not (m.buyer.trn or m.buyer.peppol_id):
+		rule('IBR-BUYER-ID', 'Buyer must have a TRN or a Peppol ID')
+	for label, party in (('Seller', m.seller), ('Buyer', m.buyer)):
+		if party.address and party.address.country_code == LOCAL_COUNTRY_CODE and not party.address.emirate:
+			rule('IBR-EMIRATE', f'{label} address in the UAE must specify the Emirate')
+	if m.is_credit_note and not m.credit_note_reason_code:
+		rule('IBR-CN-REASON', 'Credit notes require a credit note reason code')
+	if not m.lines:
+		rule('IBR-LINES', 'At least one invoice line is required')
+	for ln in m.lines:
+		if ln.quantity <= 0:
+			rule('IBR-LINE-QTY', f'Line {ln.id}: quantity must be greater than zero')
+		if ln.vat_category not in VAT_CATEGORIES:
+			rule('IBR-VAT-CAT', f'Line {ln.id}: unknown VAT category {ln.vat_category!r}')
+		if ln.vat_category == 'E' and not ln.exemption_reason_code:
+			rule('IBR-EXEMPT-REASON', f'Line {ln.id}: exempt supplies need a VAT exemption reason code')
+		if ln.vat_category == 'AE' and not ln.rcm_nature_code:
+			rule('IBR-RCM-NATURE', f'Line {ln.id}: reverse charge supplies need a nature code')
+		if ln.item_type_code == 'G' and not ln.hs_code:
+			rule('IBR-ITEM-TYPE', f'Line {ln.id}: goods need an HS code on the Item')
+		elif ln.item_type_code == 'S' and not ln.sac_code:
+			rule('IBR-ITEM-TYPE', f'Line {ln.id}: services need a SAC code on the Item')
+		elif ln.item_type_code == 'B' and not (ln.hs_code and ln.sac_code):
+			rule('IBR-ITEM-TYPE', f'Line {ln.id}: items of type Both need HS and SAC codes on the Item')
+	if q2(sum((ln.net_amount for ln in m.lines), Decimal('0'))) != m.line_extension_amount:
+		rule('IBR-TOTALS', 'Sum of line net amounts does not equal the line extension amount')
+	if q2(sum((s.tax_amount for s in m.tax_subtotals), Decimal('0'))) != m.tax_amount:
+		rule('IBR-TOTALS', 'Sum of tax subtotals does not equal the total tax amount')
+	return errors

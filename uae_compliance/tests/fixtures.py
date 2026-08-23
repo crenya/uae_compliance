@@ -29,6 +29,7 @@ def make_test_masters():
 	ensure('Territory', '_Test Territory', {'doctype': 'Territory', 'territory_name': '_Test Territory', 'parent_territory': 'All Territories'})
 	ensure('Item Group', 'All Item Groups', {'doctype': 'Item Group', 'item_group_name': 'All Item Groups', 'is_group': 1})
 	ensure('Item Group', '_Test Item Group', {'doctype': 'Item Group', 'item_group_name': '_Test Item Group', 'parent_item_group': 'All Item Groups'})
+	ensure('Price List', '_Test UAE Selling', {'doctype': 'Price List', 'price_list_name': '_Test UAE Selling', 'currency': 'AED', 'selling': 1, 'enabled': 1})
 	ensure('UOM', 'Nos', {'doctype': 'UOM', 'uom_name': 'Nos'})
 	ensure('Company', COMPANY, {'doctype': 'Company', 'company_name': COMPANY, 'abbr': ABBR, 'default_currency': 'AED', 'country': 'United Arab Emirates', 'tax_id': SELLER_TRN})
 	# erpnext's auto-opt-in Loyalty Program lookup uses an ifnull(to_date, ...) filter that breaks on some MariaDB versions
@@ -44,6 +45,8 @@ def make_test_masters():
 		'is_stock_item': 0, 'uae_item_type_code': 'S', 'uae_sac_code': '998313'})
 	ensure('Account', f'VAT 5% - {ABBR}', {'doctype': 'Account', 'account_name': 'VAT 5%', 'parent_account': f'Duties and Taxes - {ABBR}',
 		'company': COMPANY, 'account_type': 'Tax'})
+	ensure('Account', f'Debtors USD - {ABBR}', {'doctype': 'Account', 'account_name': 'Debtors USD', 'parent_account': f'Accounts Receivable - {ABBR}',
+		'company': COMPANY, 'account_type': 'Receivable', 'account_currency': 'USD'})
 	if not frappe.db.exists('UAE E-Invoicing Settings', {'company': COMPANY, 'status': 'Active'}):
 		frappe.get_doc({'doctype': 'UAE E-Invoicing Settings', 'company': COMPANY, 'enabled': 1, 'trn': SELLER_TRN,
 			'legal_registration_type': 'TL', 'legal_registration_number': 'CN-7654321', 'peppol_participant_id': f'0235:{SELLER_TRN}',
@@ -57,7 +60,8 @@ def get_settings():
 
 def make_sales_invoice(submit=True, **overrides):
 	doc = {'doctype': 'Sales Invoice', 'company': COMPANY, 'customer': CUSTOMER, 'currency': 'AED', 'posting_date': '2026-08-20',
-		'set_posting_time': 1, 'customer_address': ADDRESS, 'uae_vat_category': 'Standard (S)',
+		'set_posting_time': 1, 'customer_address': ADDRESS, 'selling_price_list': '_Test UAE Selling',
+		'price_list_currency': 'AED', 'plc_conversion_rate': 1, 'uae_vat_category': 'Standard (S)',
 		'items': [{'item_code': ITEM, 'qty': 2, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}],
 		'taxes': [{'charge_type': 'On Net Total', 'account_head': f'VAT 5% - {ABBR}', 'description': 'VAT 5%', 'rate': 5}]}
 	doc.update(overrides)

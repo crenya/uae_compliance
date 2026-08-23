@@ -103,3 +103,6 @@ Secrets are Password fields; logs redact `client_secret`, `api_key`, tokens, `Au
 
 ## 12. Non‑goals (v1)
 Purchase Invoice / incoming e‑invoices, TDD generation, Pagero adapter, POS Invoice, Arabic/bilingual print format, Peppol participant registration UI.
+
+## 13. DocType design standard (user requirement 2026‑08‑23)
+All DocTypes must match ksa_compliance conventions exactly: JSON exported by Frappe (not hand‑abbreviated), `engine: InnoDB`, `track_changes: 1` on masters, `title_field` set, tabbed layout (`Tab Break`s: Details / Buyer / XML / Validation on SIAF; Seller / Integration / Webhook on Settings), `Section Break`/`Column Break` pairs, derived fields `read_only: 1` + `no_copy: 1`, `in_list_view`/`in_standard_filter` on status + links, `search_index` on `uuid`, `document_id`, `sales_invoice`, `sort_field: modified`, explicit role permissions (System Manager, Accounts Manager, Accounts User read), `export_python_type_annotations = True` in hooks with the generated `if TYPE_CHECKING:` `DF` block in every controller, and a `test_<doctype>.py` alongside each DocType.

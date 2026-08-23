@@ -1,0 +1,264 @@
+{
+ "actions": [],
+ "autoname": "format:{company}-{##}",
+ "creation": "2026-08-23 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "seller_tab",
+  "company",
+  "enabled",
+  "status",
+  "column_break_seller",
+  "trn",
+  "legal_registration_type",
+  "legal_registration_number",
+  "section_break_ids",
+  "additional_seller_ids",
+  "integration_tab",
+  "asp_provider",
+  "environment",
+  "sync_mode",
+  "peppol_participant_id",
+  "column_break_integration",
+  "asp_base_url",
+  "auth_method",
+  "client_id",
+  "client_secret",
+  "api_key",
+  "section_break_token",
+  "access_token",
+  "token_expires_at",
+  "verify_credentials",
+  "webhook_tab",
+  "webhook_subscription_id",
+  "webhook_secret",
+  "register_webhook"
+ ],
+ "fields": [
+  {
+   "fieldname": "seller_tab",
+   "fieldtype": "Tab Break",
+   "label": "Seller"
+  },
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1
+  },
+  {
+   "default": "1",
+   "description": "Active + Enabled settings drive e-invoicing for the company.",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "default": "Active",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Active\nRevoked"
+  },
+  {
+   "fieldname": "column_break_seller",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "15 digits",
+   "fieldname": "trn",
+   "fieldtype": "Data",
+   "label": "Tax Registration Number (TRN)",
+   "reqd": 1
+  },
+  {
+   "fieldname": "legal_registration_type",
+   "fieldtype": "Select",
+   "label": "Legal Registration Type",
+   "options": "\nTL\nEID\nPAS\nCD"
+  },
+  {
+   "fieldname": "legal_registration_number",
+   "fieldtype": "Data",
+   "label": "Legal Registration Number"
+  },
+  {
+   "fieldname": "section_break_ids",
+   "fieldtype": "Section Break",
+   "label": "Additional Seller IDs"
+  },
+  {
+   "fieldname": "additional_seller_ids",
+   "fieldtype": "Table",
+   "label": "Additional Seller IDs",
+   "options": "UAE Additional Seller IDs"
+  },
+  {
+   "fieldname": "integration_tab",
+   "fieldtype": "Tab Break",
+   "label": "Integration"
+  },
+  {
+   "default": "Flick Network",
+   "fieldname": "asp_provider",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "ASP Provider",
+   "options": "Flick Network\nGeneric",
+   "reqd": 1
+  },
+  {
+   "default": "Sandbox",
+   "fieldname": "environment",
+   "fieldtype": "Select",
+   "label": "Environment",
+   "options": "Sandbox\nProduction",
+   "reqd": 1
+  },
+  {
+   "default": "Batches",
+   "description": "Live: submit right after invoice submission. Batches: hourly job.",
+   "fieldname": "sync_mode",
+   "fieldtype": "Select",
+   "label": "Sync Mode",
+   "options": "Live\nBatches"
+  },
+  {
+   "description": "e.g. 0235:100123456700003",
+   "fieldname": "peppol_participant_id",
+   "fieldtype": "Data",
+   "label": "Peppol Participant ID",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_integration",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Leave blank to use the provider default for the selected environment",
+   "fieldname": "asp_base_url",
+   "fieldtype": "Data",
+   "label": "ASP Base URL"
+  },
+  {
+   "default": "OAuth Client Credentials",
+   "fieldname": "auth_method",
+   "fieldtype": "Select",
+   "label": "Authentication Method",
+   "options": "OAuth Client Credentials\nAPI Key"
+  },
+  {
+   "depends_on": "eval:doc.auth_method==\"OAuth Client Credentials\"",
+   "fieldname": "client_id",
+   "fieldtype": "Data",
+   "label": "Client ID"
+  },
+  {
+   "depends_on": "eval:doc.auth_method==\"OAuth Client Credentials\"",
+   "fieldname": "client_secret",
+   "fieldtype": "Password",
+   "label": "Client Secret"
+  },
+  {
+   "depends_on": "eval:doc.auth_method==\"API Key\"",
+   "fieldname": "api_key",
+   "fieldtype": "Password",
+   "label": "API Key"
+  },
+  {
+   "fieldname": "section_break_token",
+   "fieldtype": "Section Break",
+   "label": "Access Token"
+  },
+  {
+   "fieldname": "access_token",
+   "fieldtype": "Password",
+   "label": "Access Token",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "token_expires_at",
+   "fieldtype": "Datetime",
+   "label": "Token Expires At",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "verify_credentials",
+   "fieldtype": "Button",
+   "label": "Verify Credentials"
+  },
+  {
+   "fieldname": "webhook_tab",
+   "fieldtype": "Tab Break",
+   "label": "Webhook"
+  },
+  {
+   "fieldname": "webhook_subscription_id",
+   "fieldtype": "Data",
+   "label": "Webhook Subscription ID",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "webhook_secret",
+   "fieldtype": "Password",
+   "label": "Webhook Secret",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "register_webhook",
+   "fieldtype": "Button",
+   "label": "Register Webhook"
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2026-08-23 03:18:55.652956",
+ "modified_by": "Administrator",
+ "module": "UAE Compliance",
+ "name": "UAE E-Invoicing Settings",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "select": 1,
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "company",
+ "track_changes": 1
+}

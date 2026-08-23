@@ -1,0 +1,41 @@
+{
+ "actions": [],
+ "creation": "2026-08-23 00:00:00",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "scheme_code",
+  "id_value"
+ ],
+ "fields": [
+  {
+   "description": "TL / EID / PAS / CD / FZ",
+   "fieldname": "scheme_code",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Scheme Code",
+   "reqd": 1
+  },
+  {
+   "fieldname": "id_value",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "ID Value",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-08-23 03:18:55.569158",
+ "modified_by": "Administrator",
+ "module": "UAE Compliance",
+ "name": "UAE Additional Buyer IDs",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

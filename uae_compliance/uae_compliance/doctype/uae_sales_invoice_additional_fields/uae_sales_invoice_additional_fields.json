@@ -1,0 +1,340 @@
+{
+ "actions": [],
+ "autoname": "format:{sales_invoice}-AdditionalFields-{##}",
+ "creation": "2026-08-23 00:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "details_tab",
+  "sales_invoice",
+  "company",
+  "customer",
+  "column_break_details",
+  "integration_status",
+  "is_latest",
+  "last_attempt",
+  "submitted_on",
+  "section_break_ids",
+  "uuid",
+  "document_id",
+  "invoice_type_code",
+  "column_break_ids",
+  "exchange_status",
+  "reporting_status",
+  "profile_execution_id",
+  "buyer_tab",
+  "buyer_name",
+  "buyer_trn",
+  "buyer_peppol_id",
+  "column_break_buyer",
+  "buyer_emirate",
+  "buyer_country_code",
+  "section_break_buyer_ids",
+  "additional_buyer_ids",
+  "xml_tab",
+  "invoice_xml",
+  "download_xml",
+  "asp_payload",
+  "asp_response",
+  "validation_tab",
+  "validation_errors",
+  "allow_submit",
+  "amended_from"
+ ],
+ "fields": [
+  {
+   "fieldname": "details_tab",
+   "fieldtype": "Tab Break",
+   "label": "Details"
+  },
+  {
+   "fieldname": "sales_invoice",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Sales Invoice",
+   "options": "Sales Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fetch_from": "sales_invoice.company",
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "in_standard_filter": 1,
+   "label": "Company",
+   "options": "Company",
+   "read_only": 1
+  },
+  {
+   "fetch_from": "sales_invoice.customer",
+   "fieldname": "customer",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Customer",
+   "options": "Customer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_details",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "integration_status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Integration Status",
+   "no_copy": 1,
+   "options": "Ready For Batch\nSubmitted\nAccepted\nAccepted with warnings\nRejected\nResend\nFailed",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "is_latest",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Is Latest",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "last_attempt",
+   "fieldtype": "Datetime",
+   "label": "Last Attempt",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted On",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_ids",
+   "fieldtype": "Section Break",
+   "label": "Identifiers"
+  },
+  {
+   "fieldname": "uuid",
+   "fieldtype": "Data",
+   "label": "UUID",
+   "no_copy": 1,
+   "read_only": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "document_id",
+   "fieldtype": "Data",
+   "label": "ASP Document ID",
+   "no_copy": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "invoice_type_code",
+   "fieldtype": "Data",
+   "label": "Invoice Type Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_ids",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "exchange_status",
+   "fieldtype": "Data",
+   "label": "Exchange Status",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "reporting_status",
+   "fieldtype": "Data",
+   "label": "Reporting Status",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "profile_execution_id",
+   "fieldtype": "Data",
+   "label": "Transaction Type Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "buyer_tab",
+   "fieldtype": "Tab Break",
+   "label": "Buyer"
+  },
+  {
+   "fieldname": "buyer_name",
+   "fieldtype": "Data",
+   "label": "Buyer Name",
+   "read_only": 1
+  },
+  {
+   "fieldname": "buyer_trn",
+   "fieldtype": "Data",
+   "label": "Buyer TRN",
+   "read_only": 1
+  },
+  {
+   "fieldname": "buyer_peppol_id",
+   "fieldtype": "Data",
+   "label": "Buyer Peppol ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_buyer",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "buyer_emirate",
+   "fieldtype": "Data",
+   "label": "Buyer Emirate",
+   "read_only": 1
+  },
+  {
+   "fieldname": "buyer_country_code",
+   "fieldtype": "Data",
+   "label": "Buyer Country Code",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_buyer_ids",
+   "fieldtype": "Section Break",
+   "label": "Additional Buyer IDs"
+  },
+  {
+   "fieldname": "additional_buyer_ids",
+   "fieldtype": "Table",
+   "label": "Additional Buyer IDs",
+   "options": "UAE Additional Buyer IDs",
+   "read_only": 1
+  },
+  {
+   "fieldname": "xml_tab",
+   "fieldtype": "Tab Break",
+   "label": "XML"
+  },
+  {
+   "fieldname": "invoice_xml",
+   "fieldtype": "Code",
+   "label": "Invoice XML (PINT AE)",
+   "options": "XML",
+   "read_only": 1
+  },
+  {
+   "fieldname": "download_xml",
+   "fieldtype": "Button",
+   "label": "Download XML"
+  },
+  {
+   "fieldname": "asp_payload",
+   "fieldtype": "Code",
+   "label": "ASP Payload",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "asp_response",
+   "fieldtype": "Code",
+   "label": "ASP Response",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "validation_tab",
+   "fieldtype": "Tab Break",
+   "label": "Validation"
+  },
+  {
+   "fieldname": "validation_errors",
+   "fieldtype": "Small Text",
+   "label": "Validation Errors",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "allow_submit",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "label": "Allow Submit",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "no_copy": 1,
+   "options": "UAE Sales Invoice Additional Fields",
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  }
+ ],
+ "index_web_pages_for_search": 1,
+ "is_submittable": 1,
+ "links": [
+  {
+   "link_doctype": "UAE Integration Log",
+   "link_fieldname": "reference_name"
+  }
+ ],
+ "modified": "2026-08-23 03:18:55.845503",
+ "modified_by": "Administrator",
+ "module": "UAE Compliance",
+ "name": "UAE Sales Invoice Additional Fields",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "amend": 1,
+   "cancel": 1,
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "select": 1,
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts Manager",
+   "select": 1,
+   "share": 1,
+   "submit": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Accounts User",
+   "select": 1,
+   "share": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "sales_invoice",
+ "track_changes": 1
+}

@@ -1,9 +1,31 @@
-app_name = "uae_compliance"
-app_title = "Uae Compliance"
-app_publisher = "sammish"
-app_description = "uae compliance"
-app_email = "sammish.thundiyil@gmail.com"
-app_license = "mit"
+app_name = 'uae_compliance'
+app_title = 'UAE Compliance'
+app_publisher = 'sammish'
+app_description = 'UAE FTA e-invoicing (PINT AE via Accredited Service Provider)'
+app_email = 'sammish.thundiyil@gmail.com'
+app_license = 'mit'
+required_apps = ['erpnext']
+export_python_type_annotations = True
+
+doctype_js = {'Sales Invoice': 'public/js/sales_invoice.js'}
+
+doc_events = {
+	'Sales Invoice': {
+		'validate': 'uae_compliance.einvoice.sales_invoice.validate',
+		'on_submit': 'uae_compliance.einvoice.sales_invoice.on_submit',
+		'before_cancel': 'uae_compliance.einvoice.sales_invoice.before_cancel',
+	}
+}
+
+scheduler_events = {
+	'hourly_long': [
+		'uae_compliance.einvoice.background_jobs.sync_e_invoices',
+		'uae_compliance.einvoice.background_jobs.sync_submitted_statuses',
+	]
+}
+
+after_install = 'uae_compliance.setup.after_install'
+after_migrate = 'uae_compliance.setup.after_migrate'
 
 # Apps
 # ------------------

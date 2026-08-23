@@ -25,7 +25,7 @@ class StubAdapter:
 		self.calls = []
 
 	def build_payload(self, model, siaf):
-		return '{"document_identifier": "%s", "client_secret": "hidden"}' % model.id
+		return f'{{"document_identifier": "{model.id}", "client_secret": "hidden"}}'
 
 	def submit(self, payload, siaf):
 		self.calls.append(('submit', payload))
@@ -41,7 +41,7 @@ class StubAdapter:
 
 
 def submitted(document_id='DOC-1', status='Submitted', code=200):
-	return SubmitResult(ok=code < 300, status_code=code, document_id=document_id, body='{"data": {"id": "%s"}}' % document_id,
+	return SubmitResult(ok=code < 300, status_code=code, document_id=document_id, body=f'{{"data": {{"id": "{document_id}"}}}}',
 		url='https://flick.test/v1/x/documents', integration_status=status, exchange_status='received', reporting_status='pending')
 
 

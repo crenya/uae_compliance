@@ -19,7 +19,9 @@ from uae_compliance import logger
 from uae_compliance.einvoice.output_model import build_model, validate_model
 from uae_compliance.einvoice.pint_ae_builder import build_invoice_xml
 from uae_compliance.throw import fthrow
-from uae_compliance.uae_compliance.doctype.uae_e_invoicing_settings.uae_e_invoicing_settings import UAEEInvoicingSettings
+from uae_compliance.uae_compliance.doctype.uae_e_invoicing_settings.uae_e_invoicing_settings import (
+	UAEEInvoicingSettings,
+)
 from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import (
 	SIAF,
 	UAESalesInvoiceAdditionalFields,

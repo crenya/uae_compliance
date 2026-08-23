@@ -11,7 +11,13 @@ from frappe.tests.utils import FrappeTestCase
 
 from uae_compliance.einvoice.output_model import build_model
 from uae_compliance.einvoice.providers import AuthError, get_adapter
-from uae_compliance.einvoice.providers.flick import PRODUCTION_BASE_URL, SANDBOX_BASE_URL, FlickAdapter, build_flick_payload, clear_token
+from uae_compliance.einvoice.providers.flick import (
+	PRODUCTION_BASE_URL,
+	SANDBOX_BASE_URL,
+	FlickAdapter,
+	build_flick_payload,
+	clear_token,
+)
 from uae_compliance.tests.fixtures import ABBR, ITEM, SELLER_TRN, get_settings, make_sales_invoice, make_test_masters
 
 BASE = 'https://flick.test'

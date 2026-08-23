@@ -20,7 +20,10 @@ class UAEEInvoicingSettings(Document):
 
 	if TYPE_CHECKING:
 		from frappe.types import DF
-		from uae_compliance.uae_compliance.doctype.uae_additional_seller_ids.uae_additional_seller_ids import UAEAdditionalSellerIDs
+
+		from uae_compliance.uae_compliance.doctype.uae_additional_seller_ids.uae_additional_seller_ids import (
+			UAEAdditionalSellerIDs,
+		)
 
 		access_token: DF.Password | None
 		additional_seller_ids: DF.Table[UAEAdditionalSellerIDs]

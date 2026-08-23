@@ -7,7 +7,15 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from uae_compliance.einvoice.output_model import build_model, category_code, q2, validate_model
-from uae_compliance.tests.fixtures import ABBR, BUYER_TRN, ITEM, SELLER_TRN, get_settings, make_sales_invoice, make_test_masters
+from uae_compliance.tests.fixtures import (
+	ABBR,
+	BUYER_TRN,
+	ITEM,
+	SELLER_TRN,
+	get_settings,
+	make_sales_invoice,
+	make_test_masters,
+)
 
 RETURN_ITEMS = [{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}]
 

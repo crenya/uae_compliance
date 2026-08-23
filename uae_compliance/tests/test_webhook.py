@@ -13,7 +13,9 @@ from werkzeug.wrappers import Request
 
 from uae_compliance.einvoice import webhook
 from uae_compliance.tests.fixtures import SELLER_TRN, get_settings, make_sales_invoice, make_test_masters
-from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import get_latest_siaf
+from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import (
+	get_latest_siaf,
+)
 
 SECRET = 'whsec-test'
 

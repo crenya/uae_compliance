@@ -13,7 +13,9 @@ from frappe.utils.password import set_encrypted_password
 from uae_compliance.einvoice.asp_client import submit_siaf
 from uae_compliance.einvoice.providers import get_adapter
 from uae_compliance.throw import fthrow
-from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import SIAF
+from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import (
+	SIAF,
+)
 
 SETTINGS = 'UAE E-Invoicing Settings'
 WEBHOOK_METHOD = 'uae_compliance.einvoice.webhook.asp_webhook'

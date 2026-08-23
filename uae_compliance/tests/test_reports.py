@@ -5,8 +5,12 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from uae_compliance.tests.fixtures import COMPANY, make_sales_invoice, make_test_masters
-from uae_compliance.uae_compliance.report.uae_e_invoice_integration_details import uae_e_invoice_integration_details as details
-from uae_compliance.uae_compliance.report.uae_e_invoice_integration_summary import uae_e_invoice_integration_summary as summary
+from uae_compliance.uae_compliance.report.uae_e_invoice_integration_details import (
+	uae_e_invoice_integration_details as details,
+)
+from uae_compliance.uae_compliance.report.uae_e_invoice_integration_summary import (
+	uae_e_invoice_integration_summary as summary,
+)
 
 
 class TestReports(FrappeTestCase):
@@ -22,7 +26,7 @@ class TestReports(FrappeTestCase):
 
 	def test_details_lists_latest_records(self):
 		si = make_sales_invoice()
-		columns, data, _, chart, report_summary = details.execute(self.filters())
+		_columns, data, _, chart, report_summary = details.execute(self.filters())
 		rows = [r for r in data if r.sales_invoice == si.name]
 		self.assertEqual(len(rows), 1)
 		self.assertEqual(rows[0].integration_status, 'Ready For Batch')

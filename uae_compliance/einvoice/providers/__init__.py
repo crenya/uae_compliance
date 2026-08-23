@@ -87,6 +87,16 @@ def get_adapter(settings) -> BaseAdapter:
 
 
 __all__ = [
-	'REQUEST_TIMEOUT', 'AdapterError', 'AuthError', 'BaseAdapter', 'FlickAdapter', 'GenericAdapter',
-	'PROVIDERS', 'StatusResult', 'SubmitResult', 'get_adapter', 'redact', 'status_for_http',
+	'PROVIDERS',
+	'REQUEST_TIMEOUT',
+	'AdapterError',
+	'AuthError',
+	'BaseAdapter',
+	'FlickAdapter',
+	'GenericAdapter',
+	'StatusResult',
+	'SubmitResult',
+	'get_adapter',
+	'redact',
+	'status_for_http',
 ]

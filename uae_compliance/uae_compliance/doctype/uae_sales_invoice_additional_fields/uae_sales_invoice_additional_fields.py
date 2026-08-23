@@ -23,7 +23,10 @@ class UAESalesInvoiceAdditionalFields(Document):
 
 	if TYPE_CHECKING:
 		from frappe.types import DF
-		from uae_compliance.uae_compliance.doctype.uae_additional_buyer_ids.uae_additional_buyer_ids import UAEAdditionalBuyerIDs
+
+		from uae_compliance.uae_compliance.doctype.uae_additional_buyer_ids.uae_additional_buyer_ids import (
+			UAEAdditionalBuyerIDs,
+		)
 
 		additional_buyer_ids: DF.Table[UAEAdditionalBuyerIDs]
 		allow_submit: DF.Check

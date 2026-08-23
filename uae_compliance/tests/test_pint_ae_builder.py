@@ -5,7 +5,12 @@ from frappe.tests.utils import FrappeTestCase
 from lxml import etree
 
 from uae_compliance.einvoice.output_model import build_model
-from uae_compliance.einvoice.pint_ae_builder import CUSTOMIZATION_ID, PROFILE_ID, build_invoice_xml, validate_against_xsd
+from uae_compliance.einvoice.pint_ae_builder import (
+	CUSTOMIZATION_ID,
+	PROFILE_ID,
+	build_invoice_xml,
+	validate_against_xsd,
+)
 from uae_compliance.tests.fixtures import ABBR, ITEM, SELLER_TRN, get_settings, make_sales_invoice, make_test_masters
 
 NS = {

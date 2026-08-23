@@ -18,7 +18,7 @@ import requests
 
 REQUEST_TIMEOUT = (10, 60)  # connect, read (seconds)
 SECRET_KEYS = ('client_secret', 'api_key', 'access_token', 'refresh_token', 'secret', 'password', 'webhook_secret')
-_JSON_SECRET = re.compile(r'("(?:%s)"\s*:\s*")([^"]*)(")' % '|'.join(SECRET_KEYS), re.IGNORECASE)
+_JSON_SECRET = re.compile(r'("(?:' + '|'.join(SECRET_KEYS) + r')"\s*:\s*")([^"]*)(")', re.IGNORECASE)
 _BEARER = re.compile(r'((?:Bearer|Basic)\s+)[A-Za-z0-9\-._~+/=]+', re.IGNORECASE)
 _HEADER_SECRET = re.compile(r'((?:X-Flick-Auth-Key|Authorization)\s*[:=]\s*)\S+', re.IGNORECASE)
 

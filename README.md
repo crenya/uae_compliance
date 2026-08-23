@@ -1,41 +1,26 @@
-### Uae Compliance
+# UAE Compliance
 
-uae compliance
+UAE FTA e-invoicing for ERPNext v15: generates **PINT AE (UBL 2.1)** documents from Sales Invoices / Credit Notes and transmits them through an **Accredited Service Provider** (Peppol 5-corner model). Follows the `ksa_compliance` standard design (per-company settings, Sales Invoice Additional Fields with `is_latest`, batch/live sync, integration & webhook logs, workspace/dashboard/reports).
 
-### Installation
+## Features
+- `UAE E-Invoicing Settings` per company: TRN, Peppol participant ID, ASP provider (**Flick Network** / Generic), OAuth or API key, Live or Batches sync, webhook registration.
+- On Sales Invoice submit: PINT AE rule validation (IBR-style messages), `UAE Sales Invoice Additional Fields` record with the XML (XSD-valid Invoice / CreditNote), buyer snapshot, transaction-type code.
+- Status machine `Ready For Batch → Submitted → Accepted / Accepted with warnings / Rejected / Resend / Failed`, mirrored onto the Sales Invoice; transmitted invoices cannot be cancelled.
+- Hourly batch submission + status polling (`hourly_long`), "Submit to ASP" / "Fix Rejection" buttons, authenticated webhook (`/api/method/uae_compliance.einvoice.webhook.asp_webhook`).
+- Workspace **UAE E-Invoicing** with integration chart, number cards, reports and the E-Invoicing Sync page.
 
-You can install this app using the [bench](https://github.com/frappe/bench) CLI:
-
+## Install
 ```bash
-cd $PATH_TO_YOUR_BENCH
-bench get-app $URL_OF_THIS_REPO --branch develop
-bench install-app uae_compliance
+bench get-app uae_compliance
+bench --site <site> install-app uae_compliance
 ```
+Custom fields are installed from `uae_compliance/uae_compliance/custom/*.json` on install/migrate.
 
-### Contributing
-
-This app uses `pre-commit` for code formatting and linting. Please [install pre-commit](https://pre-commit.com/#installation) and enable it for this repository:
-
+## Tests
 ```bash
-cd apps/uae_compliance
-pre-commit install
+bench --site <dev-site> run-tests --app uae_compliance
 ```
+See `docs/VERIFICATION.md` for the runtime verification log and `docs/superpowers/specs/` for the design.
 
-Pre-commit is configured to use the following tools for checking and formatting your code:
-
-- ruff
-- eslint
-- prettier
-- pyupgrade
-
-### CI
-
-This app can use GitHub Actions for CI. The following workflows are configured:
-
-- CI: Installs this app and runs unit tests on every push to `develop` branch.
-- Linters: Runs [Frappe Semgrep Rules](https://github.com/frappe/semgrep-rules) and [pip-audit](https://pypi.org/project/pip-audit/) on every pull request.
-
-
-### License
-
-mit
+## License
+MIT

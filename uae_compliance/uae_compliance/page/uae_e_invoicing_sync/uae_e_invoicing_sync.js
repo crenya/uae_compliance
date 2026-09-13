@@ -1,7 +1,7 @@
 // Copyright (c) 2026, sammish and contributors
 // For license information, please see license.txt
 
-frappe.pages['e-invoicing-sync'].on_page_load = function (wrapper) {
+frappe.pages['uae-e-invoicing-sync'].on_page_load = function (wrapper) {
 	const page = frappe.ui.make_app_page({
 		parent: wrapper,
 		title: __('UAE E-Invoicing Sync'),

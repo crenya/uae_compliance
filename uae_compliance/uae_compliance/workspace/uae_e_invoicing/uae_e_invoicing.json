@@ -140,7 +140,7 @@
    "is_query_report": 0,
    "label": "E-Invoicing Sync",
    "link_count": 0,
-   "link_to": "e-invoicing-sync",
+   "link_to": "uae-e-invoicing-sync",
    "link_type": "Page",
    "onboard": 0,
    "type": "Link"
@@ -231,7 +231,7 @@
    "color": "Grey",
    "doc_view": "List",
    "label": "E-Invoicing Sync",
-   "link_to": "e-invoicing-sync",
+   "link_to": "uae-e-invoicing-sync",
    "type": "Page"
   }
  ],

@@ -2,10 +2,10 @@
  "charts": [
   {
    "chart_name": "E-Invoice Integration Statistics",
-   "label": "E-Invoice Integration Statistics"
+   "label": "Invoice Integration Statistics"
   }
  ],
- "content": "[{\"id\": \"uaeHdr1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\">UAE E-Invoicing (FTA / ASP)</span>\", \"col\": 12}}, {\"id\": \"uaeHdr2\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Insights</b></span>\", \"col\": 12}}, {\"id\": \"uaeSc1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Overall Integration Dashboard\", \"col\": 4}}, {\"id\": \"uaeCh1\", \"type\": \"chart\", \"data\": {\"chart_name\": \"E-Invoice Integration Statistics\", \"col\": 12}}, {\"id\": \"uaeNc1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Accepted E-Invoices\", \"col\": 4}}, {\"id\": \"uaeNc2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Accepted With Warnings E-Invoices\", \"col\": 4}}, {\"id\": \"uaeNc3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Rejected E-Invoices\", \"col\": 4}}, {\"id\": \"uaeNc4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Resend E-Invoices\", \"col\": 4}}, {\"id\": \"uaeNc5\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Ready For Batch E-Invoices\", \"col\": 4}}, {\"id\": \"uaeHdr3\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Configuration &amp; Transactions</b></span>\", \"col\": 12}}, {\"id\": \"uaeCd1\", \"type\": \"card\", \"data\": {\"card_name\": \"Business Configuration\", \"col\": 4}}, {\"id\": \"uaeCd2\", \"type\": \"card\", \"data\": {\"card_name\": \"Transactions\", \"col\": 4}}, {\"id\": \"uaeCd3\", \"type\": \"card\", \"data\": {\"card_name\": \"UAE E-Invoicing Reports\", \"col\": 4}}, {\"id\": \"uaeCd4\", \"type\": \"card\", \"data\": {\"card_name\": \"Logs\", \"col\": 4}}, {\"id\": \"uaeSc2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E-Invoicing Sync\", \"col\": 4}}]",
+ "content": "[{\"id\": \"ei_hdr\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>E-Invoicing</b></span>\", \"col\": 12}}, {\"id\": \"ei_ins\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>Insights</b></span>\", \"col\": 12}}, {\"id\": \"ei_sc_0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Overall Integration Dashboard\", \"col\": 4}}, {\"id\": \"ei_sc_1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E-Invoicing Settings\", \"col\": 4}}, {\"id\": \"ei_sc_2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E-Invoices\", \"col\": 4}}, {\"id\": \"ei_sc_3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Sales Invoice\", \"col\": 4}}, {\"id\": \"ei_sc_4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Integration Log\", \"col\": 4}}, {\"id\": \"ei_sc_5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Webhook Log\", \"col\": 4}}, {\"id\": \"ei_sc_6\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"E-Invoicing Sync\", \"col\": 4}}, {\"id\": \"ei_chart\", \"type\": \"chart\", \"data\": {\"chart_name\": \"E-Invoice Integration Statistics\", \"col\": 12}}, {\"id\": \"ei_nc_0\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Accepted E-Invoices\", \"col\": 3}}, {\"id\": \"ei_nc_1\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Accepted With Warnings E-Invoices\", \"col\": 3}}, {\"id\": \"ei_nc_2\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Rejected E-Invoices\", \"col\": 3}}, {\"id\": \"ei_nc_3\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Pending E-Invoices\", \"col\": 3}}, {\"id\": \"ei_nc_4\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Credit Notes\", \"col\": 3}}, {\"id\": \"ei_nc_5\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Ready For Batch E-Invoices\", \"col\": 3}}, {\"id\": \"ei_nc_6\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Resend E-Invoices\", \"col\": 3}}, {\"id\": \"ei_nc_7\", \"type\": \"number_card\", \"data\": {\"number_card_name\": \"Failed E-Invoices\", \"col\": 3}}, {\"id\": \"ei_sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"ei_cfg\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h5\\\"><b>Configuration &amp; Transactions</b></span>\", \"col\": 12}}, {\"id\": \"ei_cd_0\", \"type\": \"card\", \"data\": {\"card_name\": \"Business Configuration\", \"col\": 4}}, {\"id\": \"ei_cd_1\", \"type\": \"card\", \"data\": {\"card_name\": \"Transactions\", \"col\": 4}}, {\"id\": \"ei_cd_2\", \"type\": \"card\", \"data\": {\"card_name\": \"Logs\", \"col\": 4}}, {\"id\": \"ei_cd_3\", \"type\": \"card\", \"data\": {\"card_name\": \"E-Invoicing Reports\", \"col\": 4}}]",
  "creation": "2026-08-23 00:00:00.000000",
  "custom_blocks": [],
  "docstatus": 0,
@@ -16,7 +16,7 @@
  "idx": 0,
  "indicator_color": "green",
  "is_hidden": 0,
- "label": "UAE E-Invoicing",
+ "label": "E-Invoicing",
  "links": [
   {
    "hidden": 0,
@@ -148,7 +148,7 @@
   {
    "hidden": 0,
    "is_query_report": 0,
-   "label": "UAE E-Invoicing Reports",
+   "label": "E-Invoicing Reports",
    "link_count": 2,
    "link_type": "DocType",
    "onboard": 0,
@@ -177,10 +177,10 @@
    "report_ref_doctype": "Sales Invoice"
   }
  ],
- "modified": "2026-08-23 00:00:00.000000",
+ "modified": "2026-10-10 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
- "name": "UAE E-Invoicing",
+ "name": "E-Invoicing",
  "number_cards": [
   {
    "label": "Accepted E-Invoices",
@@ -195,12 +195,24 @@
    "number_card_name": "Rejected E-Invoices"
   },
   {
-   "label": "Resend E-Invoices",
-   "number_card_name": "Resend E-Invoices"
+   "label": "Pending E-Invoices",
+   "number_card_name": "Pending E-Invoices"
+  },
+  {
+   "label": "Credit Notes",
+   "number_card_name": "Credit Notes"
   },
   {
    "label": "Ready For Batch E-Invoices",
    "number_card_name": "Ready For Batch E-Invoices"
+  },
+  {
+   "label": "Resend E-Invoices",
+   "number_card_name": "Resend E-Invoices"
+  },
+  {
+   "label": "Failed E-Invoices",
+   "number_card_name": "Failed E-Invoices"
   }
  ],
  "owner": "Administrator",
@@ -222,18 +234,47 @@
  "shortcuts": [
   {
    "color": "Grey",
-   "doc_view": "List",
    "label": "Overall Integration Dashboard",
    "link_to": "UAE E-Invoicing Overview",
    "type": "Dashboard"
   },
   {
    "color": "Grey",
-   "doc_view": "List",
+   "label": "E-Invoicing Settings",
+   "link_to": "UAE E-Invoicing Settings",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "label": "E-Invoices",
+   "link_to": "UAE Sales Invoice Additional Fields",
+   "stats_filter": "{\"integration_status\": [\"in\", [\"Ready For Batch\", \"Resend\", \"Failed\"]], \"is_latest\": 1}",
+   "type": "DocType"
+  },
+  {
+   "color": "Blue",
+   "label": "Sales Invoice",
+   "link_to": "Sales Invoice",
+   "type": "DocType"
+  },
+  {
+   "color": "Orange",
+   "label": "Integration Log",
+   "link_to": "UAE Integration Log",
+   "type": "DocType"
+  },
+  {
+   "color": "Green",
+   "label": "Webhook Log",
+   "link_to": "UAE Webhook Log",
+   "type": "DocType"
+  },
+  {
+   "color": "Cyan",
    "label": "E-Invoicing Sync",
    "link_to": "uae-e-invoicing-sync",
    "type": "Page"
   }
  ],
- "title": "UAE E-Invoicing"
+ "title": "E-Invoicing"
 }

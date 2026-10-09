@@ -14,6 +14,15 @@
   },
   {
    "card": "Ready For Batch E-Invoices"
+  },
+  {
+   "card": "Pending E-Invoices"
+  },
+  {
+   "card": "Failed E-Invoices"
+  },
+  {
+   "card": "Credit Notes"
   }
  ],
  "charts": [
@@ -33,7 +42,7 @@
  "idx": 0,
  "is_default": 0,
  "is_standard": 1,
- "modified": "2026-08-23 00:00:00.000000",
+ "modified": "2026-10-09 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing Overview",

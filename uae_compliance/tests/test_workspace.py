@@ -11,6 +11,7 @@ from uae_compliance.patches.v1_0.rename_workspace_to_e_invoicing import OLD_WORK
 
 class TestEInvoicingWorkspace(FrappeTestCase):
 	def test_workspace_cards_and_shortcuts(self):
+		"""Verify the workspace includes the expected number cards and leading shortcuts."""
 		workspace = frappe.get_doc('Workspace', 'E-Invoicing')
 		cards = [row.number_card_name for row in workspace.number_cards]
 		for card in (
@@ -28,6 +29,7 @@ class TestEInvoicingWorkspace(FrappeTestCase):
 		)
 
 	def test_patch_removes_the_old_workspace(self):
+		"""Verify the patch deletes the old workspace and preserves E-Invoicing."""
 		# a site migrated before the rename still has it; otherwise recreate it
 		if not frappe.db.exists('Workspace', OLD_WORKSPACE):
 			old = frappe.copy_doc(frappe.get_doc('Workspace', 'E-Invoicing'))

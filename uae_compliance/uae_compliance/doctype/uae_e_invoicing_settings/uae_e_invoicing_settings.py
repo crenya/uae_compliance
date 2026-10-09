@@ -29,7 +29,7 @@ class UAEEInvoicingSettings(Document):
 		additional_seller_ids: DF.Table[UAEAdditionalSellerIDs]
 		api_key: DF.Password | None
 		asp_base_url: DF.Data | None
-		asp_provider: DF.Literal["Flick Network", "Generic"]
+		asp_provider: DF.Literal["Flick Network", "Fynamics", "Generic"]
 		auth_method: DF.Literal["OAuth Client Credentials", "API Key"]
 		client_id: DF.Data | None
 		client_secret: DF.Password | None

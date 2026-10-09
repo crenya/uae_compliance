@@ -27,10 +27,7 @@ import hmac
 import json
 from decimal import Decimal
 
-import frappe
 import requests
-from frappe.utils import add_to_date, cint, get_datetime, now_datetime
-from frappe.utils.password import get_decrypted_password, set_encrypted_password
 
 from uae_compliance.einvoice.output_model import UAEInvoice
 from uae_compliance.einvoice.providers.base import (
@@ -40,6 +37,8 @@ from uae_compliance.einvoice.providers.base import (
 	StatusResult,
 	SubmitResult,
 	status_for_http,
+	store_token,
+	stored_token,
 )
 
 SANDBOX_BASE_URL = 'https://sb-ae-api.flick.network'
@@ -58,9 +57,6 @@ WEBHOOK_EVENTS = (
 	'document.failed',
 )
 SIGNATURE_HEADER = 'X-Flick-Signature'
-TOKEN_SAFETY_MARGIN = 60
-DEFAULT_EXPIRES_IN = 3600
-SETTINGS_DOCTYPE = 'UAE E-Invoicing Settings'
 
 # Flick reporting/exchange vocabulary -> SIAF integration_status
 REPORTING_MAP = {
@@ -73,28 +69,6 @@ REPORTING_MAP = {
 	'failed': 'Failed',
 }
 EXCHANGE_FAILED = ('failed', 'error')
-
-
-# ---------------------------------------------------------------- token store
-
-
-def _store_token(settings_name: str, token: str, expires_in) -> None:
-	"""Persist on Settings (Password field + expiry), not frappe.cache(): ERPNext clears
-	the cache on many ordinary operations and that would force a token call per submit."""
-	seconds = max(cint(expires_in) or DEFAULT_EXPIRES_IN, TOKEN_SAFETY_MARGIN + 1) - TOKEN_SAFETY_MARGIN
-	set_encrypted_password(SETTINGS_DOCTYPE, settings_name, token, 'access_token')
-	frappe.db.set_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at', add_to_date(now_datetime(), seconds=seconds), update_modified=False)
-
-
-def _stored_token(settings_name: str) -> str | None:
-	expires_at = frappe.db.get_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at')
-	if not expires_at or get_datetime(expires_at) <= now_datetime():
-		return None
-	return get_decrypted_password(SETTINGS_DOCTYPE, settings_name, 'access_token', raise_exception=False)
-
-
-def clear_token(settings_name: str) -> None:
-	frappe.db.set_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at', None, update_modified=False)
 
 
 # ---------------------------------------------------------------- payload
@@ -260,12 +234,12 @@ class FlickAdapter(BaseAdapter):
 		if not token:
 			raise AuthError('Flick authentication response has no access_token', response)
 		if getattr(self.settings, 'name', None):
-			_store_token(self.settings.name, token, data.get('expires_in'))
+			store_token(self.settings.name, token, data.get('expires_in'))
 		return token
 
 	def get_token(self) -> str:
 		name = getattr(self.settings, 'name', None)
-		return (_stored_token(name) if name else None) or self.authenticate()
+		return (stored_token(name) if name else None) or self.authenticate()
 
 	def _headers(self, token: str | None = None) -> dict:
 		headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}

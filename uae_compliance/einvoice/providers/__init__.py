@@ -18,6 +18,7 @@ from uae_compliance.einvoice.providers.base import (
 	status_for_http,
 )
 from uae_compliance.einvoice.providers.flick import FlickAdapter
+from uae_compliance.einvoice.providers.fynamics import FynamicsAdapter
 
 FALLBACK_PROVIDER = 'Generic'
 
@@ -78,6 +79,7 @@ class GenericAdapter(BaseAdapter):
 PROVIDERS: dict[str, type[BaseAdapter]] = {
 	'Generic': GenericAdapter,
 	'Flick Network': FlickAdapter,
+	'Fynamics': FynamicsAdapter,
 }
 
 
@@ -93,6 +95,7 @@ __all__ = [
 	'AuthError',
 	'BaseAdapter',
 	'FlickAdapter',
+	'FynamicsAdapter',
 	'GenericAdapter',
 	'StatusResult',
 	'SubmitResult',

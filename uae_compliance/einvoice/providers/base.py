@@ -14,7 +14,10 @@ import json
 import re
 from dataclasses import dataclass
 
+import frappe
 import requests
+from frappe.utils import add_to_date, cint, get_datetime, now_datetime
+from frappe.utils.password import get_decrypted_password, set_encrypted_password
 
 REQUEST_TIMEOUT = (10, 60)  # connect, read (seconds)
 SECRET_KEYS = ('client_secret', 'api_key', 'access_token', 'refresh_token', 'secret', 'password', 'webhook_secret')
@@ -30,6 +33,31 @@ def redact(text: str | None) -> str:
 	text = _JSON_SECRET.sub(r'\1***\3', text)
 	text = _BEARER.sub(r'\1***', text)
 	return _HEADER_SECRET.sub(r'\1***', text)
+
+
+# OAuth tokens live on the Settings record (Password field + expiry), not in
+# frappe.cache(): ERPNext clears the cache on many ordinary operations, which
+# would force a token call per submission.
+SETTINGS_DOCTYPE = 'UAE E-Invoicing Settings'
+TOKEN_SAFETY_MARGIN = 60
+DEFAULT_EXPIRES_IN = 3600
+
+
+def store_token(settings_name: str, token: str, expires_in) -> None:
+	seconds = max(cint(expires_in) or DEFAULT_EXPIRES_IN, TOKEN_SAFETY_MARGIN + 1) - TOKEN_SAFETY_MARGIN
+	set_encrypted_password(SETTINGS_DOCTYPE, settings_name, token, 'access_token')
+	frappe.db.set_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at', add_to_date(now_datetime(), seconds=seconds), update_modified=False)
+
+
+def stored_token(settings_name: str) -> str | None:
+	expires_at = frappe.db.get_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at')
+	if not expires_at or get_datetime(expires_at) <= now_datetime():
+		return None
+	return get_decrypted_password(SETTINGS_DOCTYPE, settings_name, 'access_token', raise_exception=False)
+
+
+def clear_token(settings_name: str) -> None:
+	frappe.db.set_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at', None, update_modified=False)
 
 
 class AdapterError(Exception):

@@ -114,7 +114,12 @@ class TestOutputModel(FrappeTestCase):
 		m = build_model(si, get_settings())
 		self.assertEqual(m.invoice_type_code, '381')
 		self.assertIn('IBR-CN-REASON', rules(m))
-		si = make_sales_invoice(submit=False, is_return=1, items=RETURN_ITEMS, uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned')
+		si = make_sales_invoice(
+			submit=False,
+			is_return=1,
+			items=RETURN_ITEMS,
+			uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned',
+		)
 		self.assertNotIn('IBR-CN-REASON', rules(build_model(si, get_settings())))
 
 	def test_exempt_needs_reason(self):
@@ -214,5 +219,6 @@ class TestOutputModel(FrappeTestCase):
 		self.assertIn('IBR-055-AE', errors(uae_credit_note_reason_code=returned))
 		# a volume discount credit note stands alone (ibr-055-ae)
 		self.assertNotIn('IBR-055-AE', errors(uae_credit_note_reason_code='VD - Volume discount'))
-		self.assertIn('IBR-055-AE', errors(return_against=original.name, uae_credit_note_reason_code='VD - Volume discount'))
-
+		self.assertIn(
+			'IBR-055-AE', errors(return_against=original.name, uae_credit_note_reason_code='VD - Volume discount')
+		)

@@ -115,7 +115,10 @@ class TestPintAeBuilder(FrappeTestCase):
 	def test_credit_note_root_and_billing_reference(self):
 		original = make_sales_invoice()
 		xml = self.xml(
-			is_return=1, return_against=original.name, uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned', items=RETURN_ITEMS
+			is_return=1,
+			return_against=original.name,
+			uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned',
+			items=RETURN_ITEMS,
 		)
 		root = etree.fromstring(xml.encode())
 		self.assertTrue(root.tag.endswith('}CreditNote'))

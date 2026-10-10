@@ -22,7 +22,9 @@ from uae_compliance.tests.fixtures import ABBR, ITEM, SELLER_TRN, get_settings, 
 
 BASE = 'https://flick.test'
 PID = f'0235:{SELLER_TRN}'
-RETURN_ITEMS = [{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}]
+RETURN_ITEMS = [
+	{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
+]
 
 
 class TestFlickAdapter(FrappeTestCase):
@@ -46,7 +48,9 @@ class TestFlickAdapter(FrappeTestCase):
 		return build_model(make_sales_invoice(submit=False, **kw), get_settings())
 
 	def add_token(self):
-		responses.add(responses.POST, f'{BASE}/v1/oauth/token', json={'access_token': 'T0K', 'expires_in': 3600}, status=200)
+		responses.add(
+			responses.POST, f'{BASE}/v1/oauth/token', json={'access_token': 'T0K', 'expires_in': 3600}, status=200
+		)
 
 	def test_base_url_by_environment(self):
 		s = get_settings()
@@ -66,7 +70,9 @@ class TestFlickAdapter(FrappeTestCase):
 		self.assertEqual(p['receiving_party']['emirates_code'], 'DXB')
 		self.assertEqual(p['receiving_party']['identifiers'], [{'type': 'TL', 'value': 'CN-1234567'}])
 		line = p['invoice_lines'][0]
-		self.assertEqual((line['vat_category'], line['vat_percentage'], line['line_extension_amount']), ('S', '5.00', '200.00'))
+		self.assertEqual(
+			(line['vat_category'], line['vat_percentage'], line['line_extension_amount']), ('S', '5.00', '200.00')
+		)
 		self.assertEqual((line['commodity_code'], line['sac_code']), ('S', '998313'))
 		self.assertEqual(p['legal_monetary_total']['payable_amount'], '210.00')
 		self.assertEqual(p['metadata']['is_export'], False)
@@ -74,11 +80,20 @@ class TestFlickAdapter(FrappeTestCase):
 		json.dumps(p)  # must be serialisable
 
 	def test_payload_reverse_charge_and_credit_note(self):
-		p = build_flick_payload(self.model(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01 - Imports'))
+		p = build_flick_payload(
+			self.model(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01 - Imports')
+		)
 		self.assertEqual(p['invoice_lines'][0]['rcm_nature_code'], 'RC01')
 		self.assertEqual(p['invoice_lines'][0]['vat_category'], 'AE')
 		original = make_sales_invoice()
-		p = build_flick_payload(self.model(is_return=1, return_against=original.name, uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned', items=RETURN_ITEMS))
+		p = build_flick_payload(
+			self.model(
+				is_return=1,
+				return_against=original.name,
+				uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned',
+				items=RETURN_ITEMS,
+			)
+		)
 		self.assertEqual(p['document_type'], '381')
 		self.assertEqual(p['document_references'][0]['id'], original.name)
 		self.assertEqual(p['credit_note_reason_code'], 'DL8.61.1.D')
@@ -87,7 +102,12 @@ class TestFlickAdapter(FrappeTestCase):
 	@responses.activate
 	def test_auth_then_submit_and_token_cache(self):
 		self.add_token()
-		responses.add(responses.POST, f'{BASE}/v1/{PID}/documents', json={'data': {'id': 'DOC-1', 'status': 'received', 'reporting_status': 'pending'}}, status=200)
+		responses.add(
+			responses.POST,
+			f'{BASE}/v1/{PID}/documents',
+			json={'data': {'id': 'DOC-1', 'status': 'received', 'reporting_status': 'pending'}},
+			status=200,
+		)
 		a = self.adapter()
 		r = a.submit(json.dumps(build_flick_payload(self.model())), None)
 		self.assertEqual((r.ok, r.document_id, r.integration_status), (True, 'DOC-1', 'Submitted'))
@@ -134,8 +154,18 @@ class TestFlickAdapter(FrappeTestCase):
 		self.add_token()
 		url = f'{BASE}/v1/{PID}/documents/DOC-1'
 		a = self.adapter()
-		for reporting, expected in (('reported', 'Accepted'), ('pending', 'Submitted'), ('failed', 'Failed'), ('rejected', 'Rejected')):
-			responses.upsert(responses.GET, url, json={'data': {'id': 'DOC-1', 'reporting_status': reporting, 'exchange_status': 'delivered'}}, status=200)
+		for reporting, expected in (
+			('reported', 'Accepted'),
+			('pending', 'Submitted'),
+			('failed', 'Failed'),
+			('rejected', 'Rejected'),
+		):
+			responses.upsert(
+				responses.GET,
+				url,
+				json={'data': {'id': 'DOC-1', 'reporting_status': reporting, 'exchange_status': 'delivered'}},
+				status=200,
+			)
 			self.assertEqual(a.get_status('DOC-1').integration_status, expected, reporting)
 		responses.upsert(responses.GET, url, json={}, status=404)
 		self.assertIsNone(a.get_status('DOC-1').integration_status)
@@ -154,7 +184,10 @@ class TestFlickAdapter(FrappeTestCase):
 	def test_map_webhook(self):
 		a = self.adapter()
 		doc_id, status, exchange, reporting = a.map_webhook(
-			{'event': 'document.reporting.reported', 'data': {'document_id': 'DOC-9', 'exchange_status': 'delivered', 'reporting_status': 'reported'}}
+			{
+				'event': 'document.reporting.reported',
+				'data': {'document_id': 'DOC-9', 'exchange_status': 'delivered', 'reporting_status': 'reported'},
+			}
 		)
 		self.assertEqual((doc_id, status, exchange, reporting), ('DOC-9', 'Accepted', 'delivered', 'reported'))
 		self.assertEqual(a.map_webhook({'data': {'id': 'X', 'exchange_status': 'failed'}})[1], 'Failed')
@@ -162,7 +195,12 @@ class TestFlickAdapter(FrappeTestCase):
 	@responses.activate
 	def test_register_webhook(self):
 		self.add_token()
-		responses.add(responses.POST, f'{BASE}/v1/webhooks/subscriptions', json={'data': {'uuid': 'SUB-1', 'secret': 's3'}}, status=201)
+		responses.add(
+			responses.POST,
+			f'{BASE}/v1/webhooks/subscriptions',
+			json={'data': {'uuid': 'SUB-1', 'secret': 's3'}},
+			status=201,
+		)
 		self.assertEqual(self.adapter().register_webhook('https://erp.test/api/method/x'), ('SUB-1', 's3'))
 		body = json.loads(responses.calls[-1].request.body)
 		self.assertEqual(body['endpoint'], 'https://erp.test/api/method/x')

@@ -71,7 +71,10 @@ class TestOutputModel(FrappeTestCase):
 	def test_payable_follows_erpnext_rounding_both_ways(self):
 		"""210.40 rounds down to 210 and 210.80 up to 211; a credit note mirrors its invoice."""
 		for rate, payable, rounding in (('100.19', '210.00', '-0.40'), ('100.38', '211.00', '0.20')):
-			for qty, extra in ((2, {}), (-2, {'is_return': 1, 'uae_credit_note_reason_code': 'DL8.61.1.D'})):
+			for qty, extra in (
+				(2, {}),
+				(-2, {'is_return': 1, 'uae_credit_note_reason_code': 'DL8.61.1.D - Goods or consideration returned'}),
+			):
 				si = make_sales_invoice(
 					submit=False,
 					disable_rounded_total=0,

@@ -18,6 +18,7 @@ import requests
 from frappe.utils import now_datetime
 
 from uae_compliance import logger
+from uae_compliance.einvoice.alerts import ALERT_STATUSES, alert_record
 from uae_compliance.einvoice.output_model import build_model, validate_model
 from uae_compliance.einvoice.pint_ae_builder import build_invoice_xml
 from uae_compliance.einvoice.providers import AuthError, get_adapter, redact
@@ -137,7 +138,9 @@ def poll_siaf_status(siaf_name: str) -> str | None:
 
 
 def set_status(siaf, status: str, *, document_id=None, exchange_status=None, reporting_status=None) -> None:
-	"""Move the SIAF status and mirror it onto the Sales Invoice (without touching `modified`)."""
+	"""Move the SIAF status and mirror it onto the Sales Invoice (without touching `modified`);
+	a record turning Failed or Rejected alerts the accounts team."""
+	previous = siaf.integration_status
 	values = {'integration_status': status}
 	if document_id:
 		values['document_id'] = document_id
@@ -150,6 +153,8 @@ def set_status(siaf, status: str, *, document_id=None, exchange_status=None, rep
 	if document_id:
 		si_values['uae_document_id'] = document_id
 	frappe.db.set_value('Sales Invoice', siaf.sales_invoice, si_values, update_modified=False)
+	if status in ALERT_STATUSES and status != previous:
+		alert_record(siaf, status)
 
 
 def log_exchange(

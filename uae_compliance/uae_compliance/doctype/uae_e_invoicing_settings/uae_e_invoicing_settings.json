@@ -33,6 +33,13 @@
   "access_token",
   "token_expires_at",
   "verify_credentials",
+  "incoming_section",
+  "incoming_enabled",
+  "incoming_lookback_days",
+  "incoming_fetched_upto",
+  "column_break_incoming",
+  "incoming_expense_account",
+  "input_vat_account",
   "webhook_tab",
   "webhook_subscription_id",
   "webhook_secret",
@@ -219,6 +226,51 @@
    "label": "Verify Credentials"
   },
   {
+   "fieldname": "incoming_section",
+   "fieldtype": "Section Break",
+   "label": "Incoming E-Invoices"
+  },
+  {
+   "fieldname": "incoming_enabled",
+   "fieldtype": "Check",
+   "label": "Fetch Incoming E-Invoices",
+   "description": "Hourly, fetch supplier e-invoices delivered to this company and draft Purchase Invoices from them."
+  },
+  {
+   "fieldname": "incoming_lookback_days",
+   "fieldtype": "Int",
+   "label": "First Fetch Look-back (days)",
+   "default": "2",
+   "depends_on": "incoming_enabled"
+  },
+  {
+   "fieldname": "incoming_fetched_upto",
+   "fieldtype": "Date",
+   "label": "Fetched Up To",
+   "read_only": 1,
+   "depends_on": "incoming_enabled"
+  },
+  {
+   "fieldname": "column_break_incoming",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "incoming_expense_account",
+   "fieldtype": "Link",
+   "label": "Default Expense Account",
+   "options": "Account",
+   "depends_on": "incoming_enabled",
+   "description": "Used only for lines whose item has no default expense account (Item, Item Group or Brand defaults) and for unmatched lines; falls back to the company's default expense account."
+  },
+  {
+   "fieldname": "input_vat_account",
+   "fieldtype": "Link",
+   "label": "Input VAT Account",
+   "options": "Account",
+   "depends_on": "incoming_enabled",
+   "mandatory_depends_on": "incoming_enabled"
+  },
+  {
    "fieldname": "webhook_tab",
    "fieldtype": "Tab Break",
    "label": "Webhook"
@@ -245,7 +297,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-10 18:00:00.000000",
+ "modified": "2026-10-10 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing Settings",

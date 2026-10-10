@@ -37,6 +37,11 @@ class UAEEInvoicingSettings(Document):
 		company: DF.Link
 		enabled: DF.Check
 		environment: DF.Literal['Sandbox', 'Production']
+		incoming_enabled: DF.Check
+		incoming_expense_account: DF.Link | None
+		incoming_fetched_upto: DF.Date | None
+		incoming_lookback_days: DF.Int
+		input_vat_account: DF.Link | None
 		legal_registration_authority: DF.Data | None
 		legal_registration_number: DF.Data | None
 		payee_account_id: DF.Data | None

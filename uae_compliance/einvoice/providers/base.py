@@ -46,7 +46,13 @@ DEFAULT_EXPIRES_IN = 3600
 def store_token(settings_name: str, token: str, expires_in) -> None:
 	seconds = max(cint(expires_in) or DEFAULT_EXPIRES_IN, TOKEN_SAFETY_MARGIN + 1) - TOKEN_SAFETY_MARGIN
 	set_encrypted_password(SETTINGS_DOCTYPE, settings_name, token, 'access_token')
-	frappe.db.set_value(SETTINGS_DOCTYPE, settings_name, 'token_expires_at', add_to_date(now_datetime(), seconds=seconds), update_modified=False)
+	frappe.db.set_value(
+		SETTINGS_DOCTYPE,
+		settings_name,
+		'token_expires_at',
+		add_to_date(now_datetime(), seconds=seconds),
+		update_modified=False,
+	)
 
 
 def stored_token(settings_name: str) -> str | None:
@@ -110,7 +116,11 @@ class BaseAdapter:
 	# -- helpers -----------------------------------------------------------
 
 	def setting(self, fieldname: str) -> str:
-		return (self.settings.get(fieldname) or '') if hasattr(self.settings, 'get') else (getattr(self.settings, fieldname, '') or '')
+		return (
+			(self.settings.get(fieldname) or '')
+			if hasattr(self.settings, 'get')
+			else (getattr(self.settings, fieldname, '') or '')
+		)
 
 	def secret(self, fieldname: str) -> str:
 		"""Password-field value; falls back to the plain attribute for unsaved/dict settings."""
@@ -138,6 +148,16 @@ class BaseAdapter:
 
 	def get_status(self, document_id: str) -> StatusResult | None:
 		return None
+
+	def list_received(self, day: str) -> tuple[list, requests.Response | None]:
+		"""Documents delivered to us on a day; a provider without an inbox has none."""
+		return [], None
+
+	def get_received(self, document_id: str) -> tuple[dict | None, requests.Response | None]:
+		return None, None
+
+	def parse_received(self, document: dict):
+		raise NotImplementedError
 
 	def register_webhook(self, callback_url: str) -> tuple[str, str] | None:
 		return None

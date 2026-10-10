@@ -27,20 +27,31 @@ def recipients(company: str) -> list[str]:
 	)
 
 
-def alert_record(siaf, status: str) -> None:
-	users = recipients(siaf.company)
+def alert(company: str, doctype: str, name: str, subject: str, content: str) -> None:
+	"""Notify the company's alert role about a document that needs a person."""
+	users = recipients(company)
 	if not users:
 		return
 	enqueue_create_notification(
 		users,
 		{
 			'type': 'Alert',
-			'document_type': siaf.doctype,
-			'document_name': siaf.name,
-			'subject': _('UAE e-invoice {0} {1}: {2}').format(siaf.sales_invoice, _(status).lower(), siaf.name),
-			'email_content': reason(siaf),
+			'document_type': doctype,
+			'document_name': name,
+			'subject': subject,
+			'email_content': content,
 			'from_user': 'Administrator',
 		},
+	)
+
+
+def alert_record(siaf, status: str) -> None:
+	alert(
+		siaf.company,
+		siaf.doctype,
+		siaf.name,
+		_('UAE e-invoice {0} {1}: {2}').format(siaf.sales_invoice, _(status).lower(), siaf.name),
+		reason(siaf),
 	)
 
 

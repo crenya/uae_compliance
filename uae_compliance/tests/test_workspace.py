@@ -20,6 +20,7 @@ class TestEInvoicingWorkspace(FrappeTestCase):
 			'Pending E-Invoices',
 			'Credit Notes',
 			'Failed E-Invoices',
+			'Incoming E-Invoices To Review',
 		):
 			self.assertIn(card, cards)
 			self.assertTrue(frappe.db.exists('Number Card', card), card)

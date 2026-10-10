@@ -7,20 +7,26 @@ app_license = 'mit'
 required_apps = ['erpnext']
 export_python_type_annotations = True
 
-doctype_js = {'Sales Invoice': 'public/js/sales_invoice.js'}
+doctype_js = {'Sales Invoice': 'public/js/sales_invoice.js', 'Purchase Invoice': 'public/js/purchase_invoice.js'}
 
 doc_events = {
 	'Sales Invoice': {
 		'validate': 'uae_compliance.einvoice.sales_invoice.validate',
 		'on_submit': 'uae_compliance.einvoice.sales_invoice.on_submit',
 		'before_cancel': 'uae_compliance.einvoice.sales_invoice.before_cancel',
-	}
+	},
+	'Purchase Invoice': {
+		'on_submit': 'uae_compliance.einvoice.incoming.on_submit_purchase_invoice',
+		'on_cancel': 'uae_compliance.einvoice.incoming.release_purchase_invoice',
+		'on_trash': 'uae_compliance.einvoice.incoming.release_purchase_invoice',
+	},
 }
 
 scheduler_events = {
 	'hourly_long': [
 		'uae_compliance.einvoice.background_jobs.sync_e_invoices',
 		'uae_compliance.einvoice.background_jobs.sync_submitted_statuses',
+		'uae_compliance.einvoice.background_jobs.fetch_incoming_documents',
 	]
 }
 
@@ -268,4 +274,3 @@ after_migrate = 'uae_compliance.setup.after_migrate'
 # ------------
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
-

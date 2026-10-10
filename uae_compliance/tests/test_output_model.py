@@ -19,7 +19,9 @@ from uae_compliance.tests.fixtures import (
 	make_test_masters,
 )
 
-RETURN_ITEMS = [{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}]
+RETURN_ITEMS = [
+	{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
+]
 
 
 def rules(model):
@@ -100,7 +102,13 @@ class TestOutputModel(FrappeTestCase):
 	def test_out_of_scope_type_codes(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Out of Scope (O)')
 		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '480')
-		si = make_sales_invoice(submit=False, uae_vat_category='Out of Scope (O)', is_return=1, items=RETURN_ITEMS, uae_credit_note_reason_code='CN01')
+		si = make_sales_invoice(
+			submit=False,
+			uae_vat_category='Out of Scope (O)',
+			is_return=1,
+			items=RETURN_ITEMS,
+			uae_credit_note_reason_code='CN01',
+		)
 		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '81')
 
 	def test_transaction_flags(self):
@@ -108,7 +116,13 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual(build_model(si, get_settings()).profile_execution_id, '10000001')
 
 	def test_foreign_currency_exchange_rate(self):
-		si = make_sales_invoice(submit=False, currency='USD', conversion_rate=3.6725, debit_to=f'Debtors USD - {ABBR}', price_list_currency='USD')
+		si = make_sales_invoice(
+			submit=False,
+			currency='USD',
+			conversion_rate=3.6725,
+			debit_to=f'Debtors USD - {ABBR}',
+			price_list_currency='USD',
+		)
 		m = build_model(si, get_settings())
 		self.assertEqual(m.exchange_rate, Decimal('3.672500'))
 
@@ -163,4 +177,3 @@ class TestOutputModel(FrappeTestCase):
 		self.addCleanup(frappe.db.set_value, 'Address', f'{COMPANY}-Billing', 'uae_emirate', 'DXB')
 		errors = validate_model(build_model(make_sales_invoice(submit=False), get_settings()))
 		self.assertTrue([e for e in errors if e.startswith('IBR-143-AE')])
-

@@ -25,7 +25,9 @@ NS = {
 	'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
 	'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
 }
-RETURN_ITEMS = [{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}]
+RETURN_ITEMS = [
+	{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
+]
 
 
 class TestPintAeBuilder(FrappeTestCase):
@@ -60,10 +62,29 @@ class TestPintAeBuilder(FrappeTestCase):
 		self.assertEqual(ep.get('schemeID'), '0235')
 		# the Peppol UAE participant is the 10-digit TIN; the TRN stays in PartyTaxScheme
 		self.assertEqual(ep.text, SELLER_TRN[:10])
-		self.assertEqual(root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID', namespaces=NS), SELLER_TRN)
-		self.assertEqual(root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID', namespaces=NS), 'VAT')
-		self.assertEqual(root.findtext('cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cbc:CountrySubentity', namespaces=NS), 'DXB')
-		self.assertEqual(root.findtext('cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode', namespaces=NS), 'AE')
+		self.assertEqual(
+			root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID', namespaces=NS),
+			SELLER_TRN,
+		)
+		self.assertEqual(
+			root.findtext(
+				'cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID', namespaces=NS
+			),
+			'VAT',
+		)
+		self.assertEqual(
+			root.findtext(
+				'cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cbc:CountrySubentity', namespaces=NS
+			),
+			'DXB',
+		)
+		self.assertEqual(
+			root.findtext(
+				'cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cac:Country/cbc:IdentificationCode',
+				namespaces=NS,
+			),
+			'AE',
+		)
 		legal = root.find('cac:AccountingCustomerParty/cac:Party/cac:PartyLegalEntity/cbc:CompanyID', NS)
 		self.assertEqual((legal.get('schemeAgencyID'), legal.text), ('TL', 'CN-1234567'))
 
@@ -83,7 +104,9 @@ class TestPintAeBuilder(FrappeTestCase):
 		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
 		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cbc:TaxAmount', namespaces=NS), '0.00')
 		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID', namespaces=NS), 'AE')
-		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory/cbc:ID', namespaces=NS), 'AE')
+		self.assertEqual(
+			root.findtext('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory/cbc:ID', namespaces=NS), 'AE'
+		)
 
 	def test_transaction_flags_in_profile_execution_id(self):
 		root = self.root(uae_transaction_export=1)
@@ -91,11 +114,15 @@ class TestPintAeBuilder(FrappeTestCase):
 
 	def test_credit_note_root_and_billing_reference(self):
 		original = make_sales_invoice()
-		xml = self.xml(is_return=1, return_against=original.name, uae_credit_note_reason_code='CN01', items=RETURN_ITEMS)
+		xml = self.xml(
+			is_return=1, return_against=original.name, uae_credit_note_reason_code='CN01', items=RETURN_ITEMS
+		)
 		root = etree.fromstring(xml.encode())
 		self.assertTrue(root.tag.endswith('}CreditNote'))
 		self.assertEqual(root.findtext('cbc:CreditNoteTypeCode', namespaces=NS), '381')
-		self.assertEqual(root.findtext('cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID', namespaces=NS), original.name)
+		self.assertEqual(
+			root.findtext('cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID', namespaces=NS), original.name
+		)
 		self.assertEqual(root.findtext('cac:CreditNoteLine/cbc:CreditedQuantity', namespaces=NS), '1')
 		self.assertEqual(validate_against_xsd(xml), [])
 
@@ -111,7 +138,10 @@ class TestPintAeBuilder(FrappeTestCase):
 		root = self.root()
 		price = root.find('cac:InvoiceLine/cac:Price', NS)
 		self.assertEqual(price.findtext('cbc:BaseQuantity', namespaces=NS), '1')
-		self.assertEqual(price.find('cbc:BaseQuantity', NS).get('unitCode'), root.find('cac:InvoiceLine/cbc:InvoicedQuantity', NS).get('unitCode'))
+		self.assertEqual(
+			price.find('cbc:BaseQuantity', NS).get('unitCode'),
+			root.find('cac:InvoiceLine/cbc:InvoicedQuantity', NS).get('unitCode'),
+		)
 		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:ChargeIndicator', namespaces=NS), 'false')
 		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:BaseAmount', namespaces=NS), '100.00')
 		for party in ('AccountingSupplierParty', 'AccountingCustomerParty'):
@@ -126,3 +156,50 @@ class TestPintAeBuilder(FrappeTestCase):
 		earlier = self.root(uae_tax_point_date='2026-08-15')
 		self.assertEqual(earlier.findtext('cbc:TaxPointDate', namespaces=NS), '2026-08-15')
 
+	def test_credit_note_has_no_vat_point_date(self):
+		# a credit note (381/81) never carries a VAT point date, even one before the issue date (ibr-124-ae)
+		original = make_sales_invoice()
+		xml = self.xml(
+			is_return=1,
+			return_against=original.name,
+			uae_credit_note_reason_code='CN01',
+			items=RETURN_ITEMS,
+			uae_tax_point_date='2026-08-15',
+		)
+		self.assertIsNone(etree.fromstring(xml.encode()).find('cbc:TaxPointDate', NS))
+		self.assertEqual(validate_against_xsd(xml), [])
+
+	def test_service_accounting_code(self):
+		# the SAC is the service accounting code (BTAE-17) with scheme SAC (ibr-189-ae), not an HS classification
+		xml = self.xml()
+		code = etree.fromstring(xml.encode()).find(
+			'cac:InvoiceLine/cac:Item/cac:AdditionalItemIdentification/cbc:ID', NS
+		)
+		self.assertEqual((code.text, code.get('schemeID')), ('998313', 'SAC'))
+		self.assertEqual(validate_against_xsd(xml), [])
+
+	def test_item_discount_in_price(self):
+		# gross price as base amount and the item discount as amount: net = gross - discount (aligned-ibrp-004)
+		si = make_sales_invoice(submit=False)
+		si.items[0].price_list_rate = 125
+		xml = build_invoice_xml(build_model(si, get_settings()))
+		price = etree.fromstring(xml.encode()).find('cac:InvoiceLine/cac:Price', NS)
+		self.assertEqual(price.findtext('cbc:PriceAmount', namespaces=NS), '100.00')
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:Amount', namespaces=NS), '25.00')
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:BaseAmount', namespaces=NS), '125.00')
+		self.assertEqual(validate_against_xsd(xml), [])
+		# a margin is discounted from the rate with margin
+		si.items[0].rate_with_margin = 110
+		price = etree.fromstring(build_invoice_xml(build_model(si, get_settings())).encode()).find(
+			'cac:InvoiceLine/cac:Price', NS
+		)
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:Amount', namespaces=NS), '10.00')
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:BaseAmount', namespaces=NS), '110.00')
+		# a rate above the price list rate is no discount: gross = net, zero allowance
+		si.items[0].rate_with_margin = 0
+		si.items[0].price_list_rate = 90
+		price = etree.fromstring(build_invoice_xml(build_model(si, get_settings())).encode()).find(
+			'cac:InvoiceLine/cac:Price', NS
+		)
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:Amount', namespaces=NS), '0.00')
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:BaseAmount', namespaces=NS), '100.00')

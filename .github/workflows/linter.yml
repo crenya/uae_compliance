@@ -20,11 +20,16 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
           cache: pip
+      # only the files this pull request changes: the older code was never run through the formatter
       - uses: pre-commit/action@v3.0.0
+        with:
+          extra_args: --from-ref origin/${{ github.base_ref }} --to-ref HEAD
 
       - name: Download Semgrep rules
         run: git clone --depth 1 https://github.com/frappe/semgrep-rules.git frappe-semgrep-rules

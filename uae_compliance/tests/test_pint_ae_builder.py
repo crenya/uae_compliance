@@ -115,11 +115,13 @@ class TestPintAeBuilder(FrappeTestCase):
 	def test_credit_note_root_and_billing_reference(self):
 		original = make_sales_invoice()
 		xml = self.xml(
-			is_return=1, return_against=original.name, uae_credit_note_reason_code='CN01', items=RETURN_ITEMS
+			is_return=1, return_against=original.name, uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned', items=RETURN_ITEMS
 		)
 		root = etree.fromstring(xml.encode())
 		self.assertTrue(root.tag.endswith('}CreditNote'))
 		self.assertEqual(root.findtext('cbc:CreditNoteTypeCode', namespaces=NS), '381')
+		# BTAE-03, the code without its label (ibr-158-ae)
+		self.assertEqual(root.findtext('cac:DiscrepancyResponse/cbc:ResponseCode', namespaces=NS), 'DL8.61.1.D')
 		self.assertEqual(
 			root.findtext('cac:BillingReference/cac:InvoiceDocumentReference/cbc:ID', namespaces=NS), original.name
 		)
@@ -162,7 +164,7 @@ class TestPintAeBuilder(FrappeTestCase):
 		xml = self.xml(
 			is_return=1,
 			return_against=original.name,
-			uae_credit_note_reason_code='CN01',
+			uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned',
 			items=RETURN_ITEMS,
 			uae_tax_point_date='2026-08-15',
 		)

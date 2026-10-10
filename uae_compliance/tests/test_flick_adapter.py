@@ -78,10 +78,10 @@ class TestFlickAdapter(FrappeTestCase):
 		self.assertEqual(p['invoice_lines'][0]['rcm_nature_code'], 'RC01')
 		self.assertEqual(p['invoice_lines'][0]['vat_category'], 'AE')
 		original = make_sales_invoice()
-		p = build_flick_payload(self.model(is_return=1, return_against=original.name, uae_credit_note_reason_code='CN01', items=RETURN_ITEMS))
+		p = build_flick_payload(self.model(is_return=1, return_against=original.name, uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned', items=RETURN_ITEMS))
 		self.assertEqual(p['document_type'], '381')
 		self.assertEqual(p['document_references'][0]['id'], original.name)
-		self.assertEqual(p['credit_note_reason_code'], 'CN01')
+		self.assertEqual(p['credit_note_reason_code'], 'DL8.61.1.D')
 		self.assertEqual(p['invoice_lines'][0]['invoiced_quantity'], '1')
 
 	@responses.activate

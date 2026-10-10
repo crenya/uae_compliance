@@ -33,6 +33,9 @@ DEFAULT_STANDARD_RATE = Decimal('5')
 DEFAULT_PAYMENT_MEANS = '30'  # UNTDID 4461: credit transfer
 LOCAL_CURRENCY = 'AED'
 LOCAL_COUNTRY_CODE = 'AE'
+# PINT AE Reasons for credit note (BTAE-03, ibr-001-ae); VD = volume discount, without an original
+CREDIT_NOTE_REASONS = ('DL8.61.1.A', 'DL8.61.1.B', 'DL8.61.1.C', 'DL8.61.1.D', 'DL8.61.1.E', 'VD')
+VOLUME_DISCOUNT = 'VD'
 
 
 def q2(value) -> Decimal:
@@ -189,7 +192,8 @@ def build_model(si, settings) -> UAEInvoice:
 		buyer_reference=si.get('po_no') or si.get('name') or '',
 		billing_reference_id=ref,
 		billing_reference_date=str(ref_date or ''),
-		credit_note_reason_code=si.get('uae_credit_note_reason_code') or '',
+		# 'DL8.61.1.A - Supply cancelled' -> 'DL8.61.1.A'
+		credit_note_reason_code=(si.get('uae_credit_note_reason_code') or '').split(' - ')[0].strip(),
 		note=si.get('remarks') or '',
 		payment_means_code=_payment_means(si),
 		seller=_seller(si, settings),
@@ -413,6 +417,13 @@ def validate_model(m: UAEInvoice) -> list[str]:
 			rule(rule_id, f'{label} trade licence needs its issuing authority (e.g. DED, IFZA)')
 	if m.payment_means_code == '30' and not m.payee_account:
 		rule('IBR-192-AE', 'Credit transfer needs the payee IBAN in UAE E-Invoicing Settings')
+	if m.is_credit_note and m.credit_note_reason_code and m.credit_note_reason_code not in CREDIT_NOTE_REASONS:
+		rule('IBR-001-AE', f'Credit note reason {m.credit_note_reason_code!r} is not a PINT AE reason code')
+	if m.is_credit_note and m.credit_note_reason_code in CREDIT_NOTE_REASONS:
+		if m.credit_note_reason_code == VOLUME_DISCOUNT and m.billing_reference_id:
+			rule('IBR-055-AE', 'A volume discount credit note must not reference an original invoice')
+		if m.credit_note_reason_code != VOLUME_DISCOUNT and not m.billing_reference_id:
+			rule('IBR-055-AE', 'A credit note must reference its original invoice (Return Against)')
 	if m.is_credit_note and not m.credit_note_reason_code:
 		rule('IBR-CN-REASON', 'Credit notes require a credit note reason code')
 	if not m.lines:

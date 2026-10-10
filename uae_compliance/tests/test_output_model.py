@@ -114,7 +114,7 @@ class TestOutputModel(FrappeTestCase):
 		m = build_model(si, get_settings())
 		self.assertEqual(m.invoice_type_code, '381')
 		self.assertIn('IBR-CN-REASON', rules(m))
-		si = make_sales_invoice(submit=False, is_return=1, items=RETURN_ITEMS, uae_credit_note_reason_code='CN01')
+		si = make_sales_invoice(submit=False, is_return=1, items=RETURN_ITEMS, uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned')
 		self.assertNotIn('IBR-CN-REASON', rules(build_model(si, get_settings())))
 
 	def test_exempt_needs_reason(self):
@@ -129,7 +129,7 @@ class TestOutputModel(FrappeTestCase):
 			uae_vat_category='Out of Scope (O)',
 			is_return=1,
 			items=RETURN_ITEMS,
-			uae_credit_note_reason_code='CN01',
+			uae_credit_note_reason_code='DL8.61.1.D - Goods or consideration returned',
 		)
 		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '81')
 
@@ -202,3 +202,17 @@ class TestOutputModel(FrappeTestCase):
 		self.addCleanup(frappe.db.set_value, 'Address', f'{COMPANY}-Billing', 'uae_emirate', 'DXB')
 		errors = validate_model(build_model(make_sales_invoice(submit=False), get_settings()))
 		self.assertTrue([e for e in errors if e.startswith('IBR-143-AE')])
+
+	def test_credit_note_reason_and_reference_rules(self):
+		def errors(**kw):
+			si = make_sales_invoice(submit=False, is_return=1, items=RETURN_ITEMS, **kw)
+			return [e[:10] for e in validate_model(build_model(si, get_settings()))]
+
+		original = make_sales_invoice()
+		returned = 'DL8.61.1.D - Goods or consideration returned'
+		self.assertNotIn('IBR-055-AE', errors(return_against=original.name, uae_credit_note_reason_code=returned))
+		self.assertIn('IBR-055-AE', errors(uae_credit_note_reason_code=returned))
+		# a volume discount credit note stands alone (ibr-055-ae)
+		self.assertNotIn('IBR-055-AE', errors(uae_credit_note_reason_code='VD - Volume discount'))
+		self.assertIn('IBR-055-AE', errors(return_against=original.name, uae_credit_note_reason_code='VD - Volume discount'))
+

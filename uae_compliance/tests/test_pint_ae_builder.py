@@ -252,4 +252,3 @@ class TestPintAeBuilder(FrappeTestCase):
 		frappe.db.set_value('Customer', CUSTOMER, 'customer_primary_address', None)
 		self.assertIn('IBR-152-AE', [e[:10] for e in validate_model(build_model(si, get_settings()))])
 		self.assertIsNone(self.root().find('cac:Delivery', NS))
-

@@ -308,7 +308,10 @@ def _address(name: str | None) -> Address | None:
 	if not name:
 		return None
 	a = frappe.db.get_value(
-		'Address', name, ['address_line1', 'address_line2', 'city', 'pincode', 'uae_emirate', 'state', 'country'], as_dict=True
+		'Address',
+		name,
+		['address_line1', 'address_line2', 'city', 'pincode', 'uae_emirate', 'state', 'country'],
+		as_dict=True,
 	)
 	if not a:
 		return None
@@ -413,7 +416,10 @@ def validate_model(m: UAEInvoice) -> list[str]:
 	if m.profile_execution_id.endswith('1'):
 		d = m.delivery
 		if not (d and d.street and d.city and d.country_code and (d.emirate or d.country_code == LOCAL_COUNTRY_CODE)):
-			rule('IBR-152-AE', 'Exports need a deliver-to address with street, city, region and country (shipping or customer address)')
+			rule(
+				'IBR-152-AE',
+				'Exports need a deliver-to address with street, city, region and country (shipping or customer address)',
+			)
 	if not m.buyer.name:
 		rule('IBR-BUYER-NAME', 'Buyer legal name is required')
 	if not (m.buyer.trn or m.buyer.peppol_id):

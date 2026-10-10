@@ -158,9 +158,12 @@ def build_model(si, settings) -> UAEInvoice:
 	line_extension = q2(sum((ln.net_amount for ln in lines), Decimal('0')))
 	tax_exclusive = q2(abs(flt(si.get('net_total'))))
 	tax_inclusive = q2(tax_exclusive + tax_amount)
-	rounding = q2(abs(flt(si.get('rounding_adjustment')))) if not cint(si.get('disable_rounded_total')) else q2(0)
 	all_out_of_scope = bool(lines) and all(ln.vat_category == 'O' for ln in lines)
 	is_return = cint(si.get('is_return'))
+	# signed, like ERPNext's: 210.40 rounded down to 210 is -0.40; a credit note's amounts are negated
+	rounding = q2(0)
+	if not cint(si.get('disable_rounded_total')):
+		rounding = q2((-1 if is_return else 1) * flt(si.get('rounding_adjustment')))
 	if is_return:
 		type_code = '81' if all_out_of_scope else '381'
 	else:

@@ -149,7 +149,7 @@
    "hidden": 0,
    "is_query_report": 0,
    "label": "E-Invoicing Reports",
-   "link_count": 2,
+   "link_count": 3,
    "link_type": "DocType",
    "onboard": 0,
    "type": "Card Break"
@@ -175,9 +175,19 @@
    "onboard": 0,
    "type": "Link",
    "report_ref_doctype": "Sales Invoice"
+  },
+  {
+   "hidden": 0,
+   "is_query_report": 1,
+   "label": "UAE E-Invoicing Readiness",
+   "link_count": 0,
+   "link_to": "UAE E-Invoicing Readiness",
+   "link_type": "Report",
+   "onboard": 0,
+   "type": "Link"
   }
  ],
- "modified": "2026-10-10 09:00:00.000000",
+ "modified": "2026-10-10 19:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "E-Invoicing",

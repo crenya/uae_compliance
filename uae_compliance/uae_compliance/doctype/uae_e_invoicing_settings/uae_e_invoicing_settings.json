@@ -21,6 +21,7 @@
   "asp_provider",
   "environment",
   "sync_mode",
+  "alert_role",
   "peppol_participant_id",
   "column_break_integration",
   "asp_base_url",
@@ -144,6 +145,14 @@
    "options": "Live\nBatches"
   },
   {
+   "default": "Accounts Manager",
+   "description": "Users with this role are notified (desk and email) when an e-invoice is Rejected or Failed.",
+   "fieldname": "alert_role",
+   "fieldtype": "Link",
+   "label": "Alert Role",
+   "options": "Role"
+  },
+  {
    "description": "0235 followed by the 10-digit TIN (the first 10 digits of the TRN), e.g. 0235:1000000000. A full TRN is cut to its TIN.",
    "fieldname": "peppol_participant_id",
    "fieldtype": "Data",
@@ -236,7 +245,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-10 14:00:00.000000",
+ "modified": "2026-10-10 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing Settings",

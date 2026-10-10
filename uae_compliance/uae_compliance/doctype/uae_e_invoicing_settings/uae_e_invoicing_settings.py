@@ -27,6 +27,7 @@ class UAEEInvoicingSettings(Document):
 
 		access_token: DF.Password | None
 		additional_seller_ids: DF.Table[UAEAdditionalSellerIDs]
+		alert_role: DF.Link | None
 		api_key: DF.Password | None
 		asp_base_url: DF.Data | None
 		asp_provider: DF.Literal['Flick Network', 'Fynamics', 'Generic']

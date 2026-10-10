@@ -71,8 +71,7 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	_cbc(root, 'IssueDate', model.issue_date.isoformat())
 	_cbc(root, 'IssueTime', model.issue_time)
 	if credit:
-		# CreditNote XSD sequence: IssueTime, TaxPointDate, CreditNoteTypeCode, Note, DocumentCurrencyCode ...
-		_tax_point_date(root, model)
+		# no VAT point date on a credit note (ibr-124-ae)
 		_cbc(root, 'CreditNoteTypeCode', model.invoice_type_code)
 		if model.note:
 			_cbc(root, 'Note', model.note)
@@ -88,6 +87,9 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	if cur != LOCAL_CURRENCY:
 		_cbc(root, 'TaxCurrencyCode', LOCAL_CURRENCY)
 	_cbc(root, 'BuyerReference', model.buyer_reference)
+	if credit and model.credit_note_reason_code:
+		# BTAE-03 (ibr-158-ae); XSD: BuyerReference, InvoicePeriod, DiscrepancyResponse, BillingReference
+		_cbc(_cac(root, 'DiscrepancyResponse'), 'ResponseCode', model.credit_note_reason_code)
 	if credit and model.billing_reference_id:
 		ref = _cac(_cac(root, 'BillingReference'), 'InvoiceDocumentReference')
 		_cbc(ref, 'ID', model.billing_reference_id)

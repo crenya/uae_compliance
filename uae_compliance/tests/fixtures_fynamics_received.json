@@ -1,0 +1,468 @@
+{
+ "invoice": {
+  "status": "SUCCESS",
+  "invoiceResponse": {
+   "messageUuid": "68b37c1e-011e-4563-a61c-9c7919ff60d8",
+   "documentType": "Tax Invoice",
+   "documentStatus": "SUCCESS",
+   "from_c3": {
+    "message": "C3 Document validation done",
+    "validationResults": []
+   },
+   "to_c2": {
+    "isTransmissionError": false,
+    "transmissionErrors": [],
+    "transmissionResult": "NOT_SUBMITTED",
+    "overallDurationToTransmit": 0,
+    "status": "NOT_SUBMITTED",
+    "lastUpdated": "2026-10-10 18:52:23"
+   },
+   "to_c5": {
+    "isTransmissionError": false,
+    "transmissionErrors": [],
+    "transmissionResult": "SUCCESS",
+    "overallDurationToTransmit": 4830,
+    "status": "SUCCESS",
+    "lastUpdated": "2026-10-10 18:52:26",
+    "mls": {
+     "responseCode": "AP",
+     "receivedAt": "2026-10-10 18:52:26"
+    }
+   },
+   "print_url": "https://sandbox-uae.fynamicstax.com/api/partner/sales-invoice/print-from-url/TOKEN",
+   "compliance_url": "https://sandbox-uae.fynamicstax.com/api/partner/download/compliance-from-url/TOKEN"
+  },
+  "requestPayload": {
+   "Invoice": {
+    "InvoiceNumber": "NTC-UAE-PROBE-3",
+    "IssueDate": "2026-08-20",
+    "IssueTime": "10:52:08",
+    "DueDate": "2026-08-20",
+    "InvoiceTypeCode": "380",
+    "TransactionType": "00000000",
+    "Note": "",
+    "TaxPointDate": null,
+    "DocumentCurrencyCode": "AED",
+    "TaxCurrencyCode": null,
+    "AccountingCost": null,
+    "InvoicePeriodStartDate": null,
+    "InvoicePeriodEndDate": null,
+    "InvoicePeriodDescriptionCode": "",
+    "DiscrepancyResponse": null
+   },
+   "TaxExchangeRate": {
+    "SourceCurrencyCode": "AED",
+    "TargetCurrencyCode": "",
+    "CalculationRate": "1.00"
+   },
+   "LegalMonetaryTotal": {
+    "LineExtensionAmount": "200.00",
+    "LineExtensionAmountCurrencyCode": "AED",
+    "TaxExclusiveAmount": "200.00",
+    "TaxExclusiveAmountCurrencyCode": "AED",
+    "TaxInclusiveAmount": "210.00",
+    "TaxInclusiveAmountCurrencyCode": "AED",
+    "AllowanceTotalAmount": "0.00",
+    "AllowanceTotalAmountCurrencyCode": "AED",
+    "ChargeTotalAmount": "0.00",
+    "ChargeTotalAmountCurrencyCode": "AED",
+    "PrepaidAmountgAmount": null,
+    "PrepaidAmount": null,
+    "PrepaidAmountCurrencyCode": null,
+    "PayableRoundingAmount": null,
+    "PayableRoundingAmountCurrencyCode": null,
+    "PayableAmount": "210.00",
+    "PayableAmountCurrencyCode": "AED"
+   },
+   "PaymentTerms": null,
+   "BuyerReference": "ACC-SINV-2026-00004",
+   "AccountingSupplierParty": {
+    "schemeID": "0235",
+    "EndpointID": "1390000000",
+    "PartyIdentificationCode": "",
+    "PartyIdentificationNumber": "",
+    "PartyName": "_Test UAE Co",
+    "PostalAddress": {
+     "StreetName": "Office 101, Business Bay",
+     "AdditionalStreetName": "",
+     "CityName": "Dubai",
+     "PostalZone": "",
+     "AddressLine": "",
+     "CountrySubentity": "DXB",
+     "CountryCode": "AE"
+    },
+    "PartyTaxCompanyID": "139000000000003",
+    "PartyTaxCode": "VAT",
+    "PartyLegalEntity": {
+     "RegistrationName": "_Test UAE Co",
+     "CompanyID": "CN-7654321",
+     "schemeAgencyID": "TL",
+     "schemeAgencyName": "DED",
+     "CompanyLegalForm": ""
+    },
+    "Contact": {
+     "Name": "",
+     "Telephone": "",
+     "Email": ""
+    }
+   },
+   "AccountingCustomerParty": {
+    "schemeID": "0235",
+    "EndpointID": "1390000000",
+    "PartyIdentificationCode": "",
+    "PartyIdentificationNumber": "",
+    "PartyName": "_Test UAE Customer",
+    "PostalAddress": {
+     "StreetName": "Sheikh Zayed Road",
+     "AdditionalStreetName": "",
+     "CityName": "Dubai",
+     "PostalZone": "",
+     "AddressLine": "",
+     "CountrySubentity": "DXB",
+     "CountryCode": "AE"
+    },
+    "PartyTaxCompanyID": "139000000000003",
+    "PartyTaxCode": "VAT",
+    "PartyLegalEntity": {
+     "RegistrationName": "_Test UAE Customer",
+     "CompanyID": "CN-1234567",
+     "schemeAgencyID": "TL",
+     "schemeAgencyName": "DED",
+     "CompanyLegalForm": ""
+    },
+    "Contact": {
+     "Name": "",
+     "Telephone": "",
+     "Email": ""
+    }
+   },
+   "PaymentMeans": {
+    "PaymentID": "",
+    "PaymentMeansCode": "30",
+    "PaymentMeansName": "",
+    "PaymentDueDate": "",
+    "CardAccount": {
+     "PrimaryAccountNumberID": "",
+     "NetworkID": "",
+     "HolderName": ""
+    },
+    "PayeeFinancialAccount": {
+     "ID": "",
+     "AccountValue": "AE070331234567890123456",
+     "Name": "",
+     "BranchID": ""
+    },
+    "PaymentMandate": ""
+   },
+   "TaxTotal": {
+    "TaxIncludedIndicator": "false",
+    "TaxAmount": "10.00",
+    "TaxAmountCurrencyCode": "AED",
+    "DocumentTaxAmount": "10.00",
+    "DocumentTaxAmountCurrencyCode": "AED",
+    "DocumentTaxSubtotal": [
+     {
+      "TaxableAmount": "200.00",
+      "TaxableAmountCurrencyCode": "AED",
+      "TaxAmount": "10.00",
+      "TaxAmountCurrencyCode": "AED",
+      "TaxCategoryID": "S",
+      "TaxCategoryPercent": "5",
+      "TaxCategorySchemeID": "VAT"
+     }
+    ]
+   },
+   "InvoiceLine": [
+    {
+     "ID": "1",
+     "Note": "",
+     "InvoicedQuantity": "2.000000",
+     "InvoicedUniteCode": "C62",
+     "LineExtensionAmount": "200.00",
+     "LineExtensionAmountCurrencyCode": "AED",
+     "AccountingCost": null,
+     "InvoicePeriodStartDate": null,
+     "InvoicePeriodEndDate": null,
+     "OrderLineReferenceID": "",
+     "OrderLineReferenceValue": "",
+     "Charge": [],
+     "Allowance": [],
+     "Item": {
+      "Description": "_Test UAE Service",
+      "Name": "_Test UAE Service",
+      "BuyersItemID": "",
+      "SellersItemID": "",
+      "StandardItemValue": "",
+      "OriginCountryCode": "AE",
+      "CommodityCode": "",
+      "CommoditylistID": "",
+      "CommoditylistValue": "",
+      "NatureCode": "",
+      "AdditionalItemIdentification": "",
+      "TaxExemptionReasonCode": "",
+      "TaxExemptionReason": "",
+      "TaxCategoryID": "S",
+      "TaxCategoryPercent": "5",
+      "TaxCategorySchemeID": "VAT",
+      "AdditionalItemProperty": {
+       "Name": "",
+       "Value": ""
+      }
+     },
+     "Price": {
+      "PriceAmount": "100.000000",
+      "PriceAmountCurrencyCode": "AED",
+      "BaseQuantity": "1",
+      "BaseUnitCode": "C62",
+      "AllowanceChargeIndicator": "false",
+      "AllowanceChargeAmountCurrencyCode": "AED",
+      "AllowanceChargeAmountValue": "0.000000",
+      "AllowanceChargeBaseAmountCurrencyCode": "AED",
+      "AllowanceChargeBaseAmountValue": "100.000000"
+     },
+     "ItemPriceExtension": {
+      "Amount": "0.00",
+      "CurrencyCode": "AED",
+      "TaxAmount": "0.00",
+      "TaxAmountCurrencyCode": "AED"
+     }
+    }
+   ]
+  }
+ },
+ "credit_note": {
+  "status": "SUCCESS",
+  "invoiceResponse": {
+   "messageUuid": "c93ea58a-a6d1-4261-9d6f-7818bf72c3f6",
+   "documentType": "Tax Credit Note",
+   "documentStatus": "SUCCESS",
+   "from_c3": {
+    "message": "C3 Document validation done",
+    "validationResults": []
+   },
+   "to_c2": {
+    "isTransmissionError": false,
+    "transmissionErrors": [],
+    "transmissionResult": "NOT_SUBMITTED",
+    "overallDurationToTransmit": 0,
+    "status": "NOT_SUBMITTED",
+    "lastUpdated": "2026-10-10 20:35:51"
+   },
+   "to_c5": {
+    "isTransmissionError": false,
+    "transmissionErrors": [],
+    "transmissionResult": "SUCCESS",
+    "overallDurationToTransmit": 11052,
+    "status": "SUCCESS",
+    "lastUpdated": "2026-10-10 20:35:53",
+    "mls": {
+     "responseCode": "AP",
+     "receivedAt": "2026-10-10 20:35:53"
+    }
+   },
+   "print_url": "https://sandbox-uae.fynamicstax.com/api/partner/sales-invoice/print-from-url/TOKEN",
+   "compliance_url": "https://sandbox-uae.fynamicstax.com/api/partner/download/compliance-from-url/TOKEN"
+  },
+  "requestPayload": {
+   "Invoice": {
+    "InvoiceNumber": "NTC-UAE-CN-1",
+    "IssueDate": "2026-08-20",
+    "IssueTime": "12:35:31",
+    "DueDate": null,
+    "InvoiceTypeCode": "381",
+    "TransactionType": "00000000",
+    "Note": "",
+    "TaxPointDate": null,
+    "DocumentCurrencyCode": "AED",
+    "TaxCurrencyCode": null,
+    "AccountingCost": null,
+    "InvoicePeriodStartDate": null,
+    "InvoicePeriodEndDate": null,
+    "InvoicePeriodDescriptionCode": "",
+    "DiscrepancyResponse": "DL8.61.1.D"
+   },
+   "TaxExchangeRate": {
+    "SourceCurrencyCode": "AED",
+    "TargetCurrencyCode": "",
+    "CalculationRate": "1.00"
+   },
+   "LegalMonetaryTotal": {
+    "LineExtensionAmount": "100.00",
+    "LineExtensionAmountCurrencyCode": "AED",
+    "TaxExclusiveAmount": "100.00",
+    "TaxExclusiveAmountCurrencyCode": "AED",
+    "TaxInclusiveAmount": "105.00",
+    "TaxInclusiveAmountCurrencyCode": "AED",
+    "AllowanceTotalAmount": "0.00",
+    "AllowanceTotalAmountCurrencyCode": "AED",
+    "ChargeTotalAmount": "0.00",
+    "ChargeTotalAmountCurrencyCode": "AED",
+    "PrepaidAmountgAmount": null,
+    "PrepaidAmount": null,
+    "PrepaidAmountCurrencyCode": null,
+    "PayableRoundingAmount": null,
+    "PayableRoundingAmountCurrencyCode": null,
+    "PayableAmount": "105.00",
+    "PayableAmountCurrencyCode": "AED"
+   },
+   "PaymentTerms": null,
+   "BuyerReference": "ACC-SINV-2026-00005",
+   "BillingReference": {
+    "ID": "NTC-UAE-PROBE-3",
+    "IssueDate": "2026-08-20"
+   },
+   "AccountingSupplierParty": {
+    "schemeID": "0235",
+    "EndpointID": "1390000000",
+    "PartyIdentificationCode": "",
+    "PartyIdentificationNumber": "",
+    "PartyName": "_Test UAE Co",
+    "PostalAddress": {
+     "StreetName": "Office 101, Business Bay",
+     "AdditionalStreetName": "",
+     "CityName": "Dubai",
+     "PostalZone": "",
+     "AddressLine": "",
+     "CountrySubentity": "DXB",
+     "CountryCode": "AE"
+    },
+    "PartyTaxCompanyID": "139000000000003",
+    "PartyTaxCode": "VAT",
+    "PartyLegalEntity": {
+     "RegistrationName": "_Test UAE Co",
+     "CompanyID": "CN-7654321",
+     "schemeAgencyID": "TL",
+     "schemeAgencyName": "DED",
+     "CompanyLegalForm": ""
+    },
+    "Contact": {
+     "Name": "",
+     "Telephone": "",
+     "Email": ""
+    }
+   },
+   "AccountingCustomerParty": {
+    "schemeID": "0235",
+    "EndpointID": "1390000000",
+    "PartyIdentificationCode": "",
+    "PartyIdentificationNumber": "",
+    "PartyName": "_Test UAE Customer",
+    "PostalAddress": {
+     "StreetName": "Sheikh Zayed Road",
+     "AdditionalStreetName": "",
+     "CityName": "Dubai",
+     "PostalZone": "",
+     "AddressLine": "",
+     "CountrySubentity": "DXB",
+     "CountryCode": "AE"
+    },
+    "PartyTaxCompanyID": "139000000000003",
+    "PartyTaxCode": "VAT",
+    "PartyLegalEntity": {
+     "RegistrationName": "_Test UAE Customer",
+     "CompanyID": "CN-1234567",
+     "schemeAgencyID": "TL",
+     "schemeAgencyName": "DED",
+     "CompanyLegalForm": ""
+    },
+    "Contact": {
+     "Name": "",
+     "Telephone": "",
+     "Email": ""
+    }
+   },
+   "PaymentMeans": {
+    "PaymentID": "",
+    "PaymentMeansCode": "30",
+    "PaymentMeansName": "",
+    "PaymentDueDate": "",
+    "CardAccount": {
+     "PrimaryAccountNumberID": "",
+     "NetworkID": "",
+     "HolderName": ""
+    },
+    "PayeeFinancialAccount": {
+     "ID": "",
+     "AccountValue": "AE070331234567890123456",
+     "Name": "",
+     "BranchID": ""
+    },
+    "PaymentMandate": ""
+   },
+   "TaxTotal": {
+    "TaxIncludedIndicator": "false",
+    "TaxAmount": "5.00",
+    "TaxAmountCurrencyCode": "AED",
+    "DocumentTaxAmount": "5.00",
+    "DocumentTaxAmountCurrencyCode": "AED",
+    "DocumentTaxSubtotal": [
+     {
+      "TaxableAmount": "100.00",
+      "TaxableAmountCurrencyCode": "AED",
+      "TaxAmount": "5.00",
+      "TaxAmountCurrencyCode": "AED",
+      "TaxCategoryID": "S",
+      "TaxCategoryPercent": "5",
+      "TaxCategorySchemeID": "VAT"
+     }
+    ]
+   },
+   "InvoiceLine": [
+    {
+     "ID": "1",
+     "Note": "",
+     "InvoicedQuantity": "1.000000",
+     "InvoicedUniteCode": "C62",
+     "LineExtensionAmount": "100.00",
+     "LineExtensionAmountCurrencyCode": "AED",
+     "AccountingCost": null,
+     "InvoicePeriodStartDate": null,
+     "InvoicePeriodEndDate": null,
+     "OrderLineReferenceID": "",
+     "OrderLineReferenceValue": "",
+     "Charge": [],
+     "Allowance": [],
+     "Item": {
+      "Description": "_Test UAE Service",
+      "Name": "_Test UAE Service",
+      "BuyersItemID": "",
+      "SellersItemID": "",
+      "StandardItemValue": "",
+      "OriginCountryCode": "AE",
+      "CommodityCode": "",
+      "CommoditylistID": "",
+      "CommoditylistValue": "",
+      "NatureCode": "",
+      "AdditionalItemIdentification": "998313",
+      "TaxExemptionReasonCode": "",
+      "TaxExemptionReason": "",
+      "TaxCategoryID": "S",
+      "TaxCategoryPercent": "5",
+      "TaxCategorySchemeID": "VAT",
+      "AdditionalItemProperty": {
+       "Name": "",
+       "Value": ""
+      }
+     },
+     "Price": {
+      "PriceAmount": "100.000000",
+      "PriceAmountCurrencyCode": "AED",
+      "BaseQuantity": "1",
+      "BaseUnitCode": "C62",
+      "AllowanceChargeIndicator": "false",
+      "AllowanceChargeAmountCurrencyCode": "AED",
+      "AllowanceChargeAmountValue": "0.000000",
+      "AllowanceChargeBaseAmountCurrencyCode": "AED",
+      "AllowanceChargeBaseAmountValue": "100.000000"
+     },
+     "ItemPriceExtension": {
+      "Amount": "0.00",
+      "CurrencyCode": "AED",
+      "TaxAmount": "0.00",
+      "TaxAmountCurrencyCode": "AED"
+     }
+    }
+   ]
+  }
+ }
+}

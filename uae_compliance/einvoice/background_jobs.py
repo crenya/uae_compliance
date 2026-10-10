@@ -11,9 +11,11 @@ from frappe.query_builder import Order
 
 from uae_compliance import logger
 from uae_compliance.einvoice.asp_client import POLLABLE, SUBMITTABLE, poll_siaf_status, submit_siaf
+from uae_compliance.einvoice.incoming import fetch_for_settings
 from uae_compliance.throw import fthrow
 
 SIAF = 'UAE Sales Invoice Additional Fields'
+SETTINGS = 'UAE E-Invoicing Settings'
 JOB_ID = 'uae_compliance.sync_e_invoices'
 
 
@@ -79,6 +81,17 @@ def sync_submitted_statuses(batch_size: int = 100) -> dict:
 		cursor = rows[-1].creation
 	logger.info(f'sync_submitted_statuses: checked {checked}, updated {updated}')
 	return {'checked': checked, 'updated': updated}
+
+
+def fetch_incoming_documents() -> None:
+	"""Fetch supplier e-invoices for every company that has it enabled."""
+	for name in frappe.get_all(SETTINGS, {'enabled': 1, 'status': 'Active', 'incoming_enabled': 1}, pluck='name'):
+		try:
+			fetch_for_settings(frappe.get_doc(SETTINGS, name))
+			frappe.db.commit()
+		except Exception:
+			frappe.db.rollback()
+			logger.error(f'fetch_incoming_documents: {name} raised', exc_info=True)
 
 
 @frappe.whitelist()

@@ -176,20 +176,22 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode()
 
 
+UNIT_CODES = {
+	'nos': 'C62',
+	'unit': 'C62',
+	'each': 'EA',
+	'kg': 'KGM',
+	'litre': 'LTR',
+	'meter': 'MTR',
+	'hour': 'HUR',
+	'box': 'BX',
+	'pcs': 'C62',
+}
+
+
 def _unit_code(uom: str) -> str:
 	"""UN/ECE Rec 20 code; ERPNext UOMs are free text so fall back to C62 (unit)."""
-	mapping = {
-		'nos': 'C62',
-		'unit': 'C62',
-		'each': 'EA',
-		'kg': 'KGM',
-		'litre': 'LTR',
-		'meter': 'MTR',
-		'hour': 'HUR',
-		'box': 'BX',
-		'pcs': 'C62',
-	}
-	return mapping.get((uom or '').lower(), uom if uom and uom.isupper() and len(uom) <= 3 else 'C62')
+	return UNIT_CODES.get((uom or '').lower(), uom if uom and uom.isupper() and len(uom) <= 3 else 'C62')
 
 
 def _delivery(root, a):

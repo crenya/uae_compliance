@@ -139,6 +139,16 @@ class BaseAdapter:
 	def get_status(self, document_id: str) -> StatusResult | None:
 		return None
 
+	def list_received(self, day: str) -> tuple[list, requests.Response | None]:
+		"""Documents delivered to us on a day; a provider without an inbox has none."""
+		return [], None
+
+	def get_received(self, document_id: str) -> tuple[dict | None, requests.Response | None]:
+		return None, None
+
+	def parse_received(self, document: dict):
+		raise NotImplementedError
+
 	def register_webhook(self, callback_url: str) -> tuple[str, str] | None:
 		return None
 

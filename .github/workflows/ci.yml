@@ -105,6 +105,8 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
+          # run-tests --app only runs this app's before_tests; ERPNext's completes the setup wizard
+          bench --site test_site execute erpnext.setup.utils.before_tests
           bench --site test_site run-tests --app uae_compliance
         env:
           TYPE: server

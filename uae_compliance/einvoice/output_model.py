@@ -143,6 +143,8 @@ class UAEInvoice:
 	payable_amount: Decimal
 	# Payment account identifier (IBT-084), required for a credit transfer (ibr-192-ae)
 	payee_account: str = ''
+	# deliver-to address of an export (IBG-15, ibr-152-ae)
+	delivery: Address | None = None
 
 	@property
 	def is_credit_note(self) -> bool:
@@ -208,6 +210,9 @@ def build_model(si, settings) -> UAEInvoice:
 		rounding_amount=rounding,
 		payable_amount=q2(tax_inclusive + rounding),
 		payee_account=(settings.get('payee_account_id') or '').strip(),
+		delivery=_address(si.get('shipping_address_name') or si.get('customer_address'))
+		if cint(si.get('uae_transaction_export'))
+		else None,
 	)
 
 
@@ -303,21 +308,28 @@ def _address(name: str | None) -> Address | None:
 	if not name:
 		return None
 	a = frappe.db.get_value(
-		'Address', name, ['address_line1', 'address_line2', 'city', 'pincode', 'uae_emirate', 'country'], as_dict=True
+		'Address',
+		name,
+		['address_line1', 'address_line2', 'city', 'pincode', 'uae_emirate', 'state', 'country'],
+		as_dict=True,
 	)
 	if not a:
 		return None
+	country_code = _country_code(a.country)
 	return Address(
 		street=a.address_line1 or '',
 		additional_street=a.address_line2 or '',
 		city=a.city or '',
 		postal_zone=a.pincode or '',
-		emirate=a.uae_emirate or '',
-		country_code=_country_code(a.country),
+		# CountrySubentity: the emirate code in the UAE (ibr-128-ae), the state or region abroad
+		emirate=(a.uae_emirate if country_code == LOCAL_COUNTRY_CODE else a.state) or '',
+		country_code=country_code,
 	)
 
 
 UAE_PEPPOL_SCHEME = '0235'
+# predefined participant for an export whose buyer is not on Peppol: reported to the FTA (C5) only
+EXPORT_PARTICIPANT = '0235:9900000099'
 
 
 def peppol_endpoint(peppol_id: str, trn: str) -> str:
@@ -374,10 +386,13 @@ def _buyer(si) -> Party:
 		or frappe._dict()
 	)
 	trn = (si.get('tax_id') or c.tax_id or '').strip()
+	peppol_id = peppol_endpoint(c.uae_peppol_id, trn)
+	if cint(si.get('uae_transaction_export')) and not (c.uae_peppol_id or '').strip():
+		peppol_id = EXPORT_PARTICIPANT
 	return Party(
 		name=si.get('customer_name') or c.customer_name or customer or '',
 		trn=trn,
-		peppol_id=peppol_endpoint(c.uae_peppol_id, trn),
+		peppol_id=peppol_id,
 		legal_registration_type=c.uae_legal_registration_type or '',
 		legal_registration_number=c.uae_legal_registration_number or '',
 		legal_registration_authority=c.uae_legal_registration_authority or '',
@@ -398,6 +413,13 @@ def validate_model(m: UAEInvoice) -> list[str]:
 		rule('IBR-SELLER-TRN', 'Seller TRN must be 15 digits')
 	if not m.seller.peppol_id:
 		rule('IBR-SELLER-PEPPOL', 'Seller Peppol participant ID is required')
+	if m.profile_execution_id.endswith('1'):
+		d = m.delivery
+		if not (d and d.street and d.city and d.country_code and (d.emirate or d.country_code == LOCAL_COUNTRY_CODE)):
+			rule(
+				'IBR-152-AE',
+				'Exports need a deliver-to address with street, city, region and country (shipping or customer address)',
+			)
 	if not m.buyer.name:
 		rule('IBR-BUYER-NAME', 'Buyer legal name is required')
 	if not (m.buyer.trn or m.buyer.peppol_id):

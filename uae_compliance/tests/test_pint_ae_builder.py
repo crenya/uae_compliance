@@ -1,10 +1,11 @@
 # Copyright (c) 2026, sammish and contributors
 # For license information, please see license.txt
 
+import frappe
 from frappe.tests.utils import FrappeTestCase
 from lxml import etree
 
-from uae_compliance.einvoice.output_model import build_model
+from uae_compliance.einvoice.output_model import build_model, validate_model
 from uae_compliance.einvoice.pint_ae_builder import (
 	CUSTOMIZATION_ID,
 	PROFILE_ID,
@@ -13,6 +14,8 @@ from uae_compliance.einvoice.pint_ae_builder import (
 )
 from uae_compliance.tests.fixtures import (
 	ABBR,
+	BUYER_TRN,
+	CUSTOMER,
 	ITEM,
 	PAYEE_IBAN,
 	SELLER_TRN,
@@ -208,3 +211,44 @@ class TestPintAeBuilder(FrappeTestCase):
 		)
 		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:Amount', namespaces=NS), '0.00')
 		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:BaseAmount', namespaces=NS), '100.00')
+
+	def foreign_address(self):
+		name = 'UAE Export Buyer-Shipping'
+		if not frappe.db.exists('Address', name):
+			frappe.get_doc(
+				{
+					'doctype': 'Address',
+					'address_title': 'UAE Export Buyer',
+					'address_type': 'Shipping',
+					'address_line1': 'Way 3345, Al Khuwair',
+					'city': 'Muscat',
+					'state': 'Muscat Governorate',
+					'country': 'Oman',
+				}
+			).insert(ignore_permissions=True)
+		return name
+
+	def test_export_to_a_buyer_off_peppol_uses_the_export_participant_and_delivery(self):
+		frappe.db.set_value('Customer', CUSTOMER, 'uae_peppol_id', '')
+		self.addCleanup(frappe.db.set_value, 'Customer', CUSTOMER, 'uae_peppol_id', f'0235:{BUYER_TRN}')
+		si = make_sales_invoice(submit=False, uae_transaction_export=1)
+		si.shipping_address_name = self.foreign_address()
+		model = build_model(si, get_settings())
+		self.assertEqual(validate_model(model), [])
+		root = etree.fromstring(build_invoice_xml(model).encode())
+		ep = root.find('cac:AccountingCustomerParty/cac:Party/cbc:EndpointID', NS)
+		self.assertEqual((ep.get('schemeID'), ep.text), ('0235', '9900000099'))
+		address = root.find('cac:Delivery/cac:DeliveryLocation/cac:Address', NS)
+		self.assertEqual(
+			[address.findtext(f'cbc:{tag}', namespaces=NS) for tag in ('StreetName', 'CityName', 'CountrySubentity')],
+			['Way 3345, Al Khuwair', 'Muscat', 'Muscat Governorate'],
+		)
+		self.assertEqual(address.findtext('cac:Country/cbc:IdentificationCode', namespaces=NS), 'OM')
+
+	def test_export_needs_a_deliver_to_address_and_others_have_none(self):
+		si = make_sales_invoice(submit=False, uae_transaction_export=1)
+		si.customer_address = None
+		si.shipping_address_name = None
+		frappe.db.set_value('Customer', CUSTOMER, 'customer_primary_address', None)
+		self.assertIn('IBR-152-AE', [e[:10] for e in validate_model(build_model(si, get_settings()))])
+		self.assertIsNone(self.root().find('cac:Delivery', NS))

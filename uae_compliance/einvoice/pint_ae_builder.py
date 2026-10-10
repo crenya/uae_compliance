@@ -99,6 +99,8 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	_party(root, 'AccountingSupplierParty', model.seller)
 	_party(root, 'AccountingCustomerParty', model.buyer)
 
+	if model.delivery:
+		_delivery(root, model.delivery)
 	means = _cac(root, 'PaymentMeans')
 	_cbc(means, 'PaymentMeansCode', model.payment_means_code)
 	if model.payee_account:
@@ -188,6 +190,22 @@ def _unit_code(uom: str) -> str:
 		'pcs': 'C62',
 	}
 	return mapping.get((uom or '').lower(), uom if uom and uom.isupper() and len(uom) <= 3 else 'C62')
+
+
+def _delivery(root, a):
+	"""Deliver-to address (IBG-15): street, city and region for an export (ibr-152-ae)."""
+	address = _cac(_cac(_cac(root, 'Delivery'), 'DeliveryLocation'), 'Address')
+	for tag, value in (
+		('StreetName', a.street),
+		('AdditionalStreetName', a.additional_street),
+		('CityName', a.city),
+		('PostalZone', a.postal_zone),
+		('CountrySubentity', a.emirate),
+	):
+		if value:
+			_cbc(address, tag, value)
+	if a.country_code:
+		_cbc(_cac(address, 'Country'), 'IdentificationCode', a.country_code)
 
 
 def _tax_point_date(root, model: UAEInvoice):

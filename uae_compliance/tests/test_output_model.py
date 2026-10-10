@@ -68,6 +68,28 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual((m.tax_subtotals[0].category, m.tax_subtotals[0].rate), ('S', Decimal('5')))
 		self.assertEqual(validate_model(m), [])
 
+	def test_payable_follows_erpnext_rounding_both_ways(self):
+		"""210.40 rounds down to 210 and 210.80 up to 211; a credit note mirrors its invoice."""
+		for rate, payable, rounding in (('100.19', '210.00', '-0.40'), ('100.38', '211.00', '0.20')):
+			for qty, extra in ((2, {}), (-2, {'is_return': 1, 'uae_credit_note_reason_code': 'DL8.61.1.D'})):
+				si = make_sales_invoice(
+					submit=False,
+					disable_rounded_total=0,
+					items=[
+						{
+							'item_code': ITEM,
+							'qty': qty,
+							'rate': float(rate),
+							'income_account': f'Sales - {ABBR}',
+							'cost_center': f'Main - {ABBR}',
+						}
+					],
+					**extra,
+				)
+				m = build_model(si, get_settings())
+				self.assertEqual((m.payable_amount, m.rounding_amount), (q2(payable), q2(rounding)), (rate, qty))
+				self.assertEqual(m.payable_amount, q2(abs(si.rounded_total)), (rate, qty))
+
 	def test_reverse_charge_forces_zero_tax(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
 		m = build_model(si, get_settings())

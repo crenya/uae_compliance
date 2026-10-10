@@ -99,7 +99,9 @@ def build_flick_payload(model: UAEInvoice) -> dict:
 		'country_code': (addr.country_code if addr else '') or 'AE',
 	}
 	if buyer.legal_registration_type and buyer.legal_registration_number:
-		receiving_party['identifiers'] = [{'type': buyer.legal_registration_type, 'value': buyer.legal_registration_number}]
+		receiving_party['identifiers'] = [
+			{'type': buyer.legal_registration_type, 'value': buyer.legal_registration_number}
+		]
 	for scheme, value in buyer.additional_ids:
 		receiving_party.setdefault('identifiers', []).append({'type': scheme, 'value': value})
 
@@ -145,14 +147,24 @@ def build_flick_payload(model: UAEInvoice) -> dict:
 		'due_date': model.due_date.isoformat(),
 		'document_type': model.invoice_type_code,
 		'note': model.note,
-		'tax_point_date': model.tax_point_date.isoformat(),
+		'tax_point_date': (model.tax_point_date or model.issue_date).isoformat(),
 		'document_currency': model.currency,
 		'buyer_reference': model.buyer_reference,
 		'document_references': [],
 		'receiving_party': receiving_party,
 		'invoice_lines': lines,
 		'legal_monetary_total': totals,
-		'invoice_totals': {k: totals[k] for k in ('line_extension_amount', 'tax_exclusive_amount', 'tax_inclusive_amount', 'allowance_total_amount', 'payable_amount', 'currency_id')},
+		'invoice_totals': {
+			k: totals[k]
+			for k in (
+				'line_extension_amount',
+				'tax_exclusive_amount',
+				'tax_inclusive_amount',
+				'allowance_total_amount',
+				'payable_amount',
+				'currency_id',
+			)
+		},
 		'payment_means': [{'payment_means_code': model.payment_means_code}],
 		'metadata': {
 			'is_ftz': flags[0] == '1',
@@ -169,7 +181,9 @@ def build_flick_payload(model: UAEInvoice) -> dict:
 		payload['currency_exchange_rate'] = f'{model.exchange_rate:f}'
 	if model.is_credit_note:
 		if model.billing_reference_id:
-			payload['document_references'].append({'id': model.billing_reference_id, 'issue_date': model.billing_reference_date})
+			payload['document_references'].append(
+				{'id': model.billing_reference_id, 'issue_date': model.billing_reference_date}
+			)
 		payload['credit_note_reason_code'] = _code(model.credit_note_reason_code)
 	return payload
 
@@ -219,7 +233,11 @@ class FlickAdapter(BaseAdapter):
 	def authenticate(self) -> str:
 		response = requests.post(
 			f'{self.base_url()}{TOKEN_PATH}',
-			json={'grant_type': 'client_credentials', 'client_id': self.setting('client_id'), 'client_secret': self.secret('client_secret')},
+			json={
+				'grant_type': 'client_credentials',
+				'client_id': self.setting('client_id'),
+				'client_secret': self.secret('client_secret'),
+			},
 			headers={'Content-Type': 'application/json'},
 			timeout=REQUEST_TIMEOUT,
 		)
@@ -298,7 +316,8 @@ class FlickAdapter(BaseAdapter):
 
 	def register_webhook(self, callback_url: str) -> tuple[str, str] | None:
 		response = self._request(
-			'POST', f'{self.base_url()}{WEBHOOK_PATH}',
+			'POST',
+			f'{self.base_url()}{WEBHOOK_PATH}',
 			json={'name': 'ERPNext Webhook', 'endpoint': callback_url, 'event_types': list(WEBHOOK_EVENTS)},
 		)
 		if not response.ok:
@@ -322,7 +341,12 @@ class FlickAdapter(BaseAdapter):
 	def map_webhook(self, payload: dict):
 		data = payload.get('data') if isinstance(payload.get('data'), dict) else payload
 		document_id = data.get('document_id') or data.get('id')
-		return document_id, map_flick_status(data), data.get('exchange_status') or '', data.get('reporting_status') or ''
+		return (
+			document_id,
+			map_flick_status(data),
+			data.get('exchange_status') or '',
+			data.get('reporting_status') or '',
+		)
 
 
 def _data(response) -> dict:

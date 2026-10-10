@@ -6,10 +6,12 @@ from decimal import Decimal
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.einvoice.output_model import build_model, category_code, q2, validate_model
+from uae_compliance.einvoice.output_model import build_model, category_code, peppol_endpoint, q2, validate_model
 from uae_compliance.tests.fixtures import (
 	ABBR,
 	BUYER_TRN,
+	COMPANY,
+	CUSTOMER,
 	ITEM,
 	SELLER_TRN,
 	get_settings,
@@ -17,7 +19,9 @@ from uae_compliance.tests.fixtures import (
 	make_test_masters,
 )
 
-RETURN_ITEMS = [{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}]
+RETURN_ITEMS = [
+	{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
+]
 
 
 def rules(model):
@@ -48,7 +52,7 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual(m.currency, 'AED')
 		self.assertIsNone(m.exchange_rate)
 		self.assertEqual(m.seller.trn, SELLER_TRN)
-		self.assertEqual(m.seller.peppol_id, f'0235:{SELLER_TRN}')
+		self.assertEqual(m.seller.peppol_id, f'0235:{SELLER_TRN[:10]}')
 		self.assertEqual(m.buyer.trn, BUYER_TRN)
 		self.assertEqual(m.buyer.address.emirate, 'DXB')
 		self.assertEqual(m.buyer.address.country_code, 'AE')
@@ -98,7 +102,13 @@ class TestOutputModel(FrappeTestCase):
 	def test_out_of_scope_type_codes(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Out of Scope (O)')
 		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '480')
-		si = make_sales_invoice(submit=False, uae_vat_category='Out of Scope (O)', is_return=1, items=RETURN_ITEMS, uae_credit_note_reason_code='CN01')
+		si = make_sales_invoice(
+			submit=False,
+			uae_vat_category='Out of Scope (O)',
+			is_return=1,
+			items=RETURN_ITEMS,
+			uae_credit_note_reason_code='CN01',
+		)
 		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '81')
 
 	def test_transaction_flags(self):
@@ -106,7 +116,13 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual(build_model(si, get_settings()).profile_execution_id, '10000001')
 
 	def test_foreign_currency_exchange_rate(self):
-		si = make_sales_invoice(submit=False, currency='USD', conversion_rate=3.6725, debit_to=f'Debtors USD - {ABBR}', price_list_currency='USD')
+		si = make_sales_invoice(
+			submit=False,
+			currency='USD',
+			conversion_rate=3.6725,
+			debit_to=f'Debtors USD - {ABBR}',
+			price_list_currency='USD',
+		)
 		m = build_model(si, get_settings())
 		self.assertEqual(m.exchange_rate, Decimal('3.672500'))
 
@@ -134,3 +150,33 @@ class TestOutputModel(FrappeTestCase):
 			self.assertIn('IBR-ITEM-TYPE', rules(build_model(si, get_settings())))
 		finally:
 			frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'S', 'uae_hs_code': ''})
+
+	def test_peppol_endpoint_is_the_tin(self):
+		# Fynamics' PINT AE samples: EndpointID 0235 + 10-digit TIN, CompanyID the 15-digit TRN
+		self.assertEqual(peppol_endpoint('0235:138000000000003', ''), '0235:1380000000')
+		self.assertEqual(peppol_endpoint('0235:1380000000', '138000000000003'), '0235:1380000000')
+		self.assertEqual(peppol_endpoint('', '139000000000003'), '0235:1390000000')
+		self.assertEqual(peppol_endpoint('139000000000003', ''), '0235:1390000000')
+		self.assertEqual(peppol_endpoint('0088:5790000435968', ''), '0088:5790000435968')
+		self.assertEqual(peppol_endpoint('', ''), '')
+		# a scheme without an identifier falls back to the TRN, never '0235:0235'
+		self.assertEqual(peppol_endpoint('0235:', '139000000000003'), '0235:1390000000')
+		self.assertEqual(peppol_endpoint('0235:', ''), '')
+
+	def test_trade_licence_authority_and_payee_iban_are_required(self):
+		settings = get_settings()
+		settings.legal_registration_authority = ''
+		settings.payee_account_id = ''
+		errors = validate_model(build_model(make_sales_invoice(submit=False), settings))
+		self.assertTrue([e for e in errors if e.startswith('IBR-172-AE')])
+		self.assertTrue([e for e in errors if e.startswith('IBR-192-AE')])
+		frappe.db.set_value('Customer', CUSTOMER, 'uae_legal_registration_authority', '')
+		self.addCleanup(frappe.db.set_value, 'Customer', CUSTOMER, 'uae_legal_registration_authority', 'DED')
+		errors = validate_model(build_model(make_sales_invoice(submit=False), get_settings()))
+		self.assertEqual([e[:10] for e in errors], ['IBR-101-AE'])
+
+	def test_seller_address_is_required(self):
+		frappe.db.set_value('Address', f'{COMPANY}-Billing', 'uae_emirate', '')
+		self.addCleanup(frappe.db.set_value, 'Address', f'{COMPANY}-Billing', 'uae_emirate', 'DXB')
+		errors = validate_model(build_model(make_sales_invoice(submit=False), get_settings()))
+		self.assertTrue([e for e in errors if e.startswith('IBR-143-AE')])

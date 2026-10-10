@@ -29,18 +29,20 @@ class UAEEInvoicingSettings(Document):
 		additional_seller_ids: DF.Table[UAEAdditionalSellerIDs]
 		api_key: DF.Password | None
 		asp_base_url: DF.Data | None
-		asp_provider: DF.Literal["Flick Network", "Fynamics", "Generic"]
-		auth_method: DF.Literal["OAuth Client Credentials", "API Key"]
+		asp_provider: DF.Literal['Flick Network', 'Fynamics', 'Generic']
+		auth_method: DF.Literal['OAuth Client Credentials', 'API Key']
 		client_id: DF.Data | None
 		client_secret: DF.Password | None
 		company: DF.Link
 		enabled: DF.Check
-		environment: DF.Literal["Sandbox", "Production"]
+		environment: DF.Literal['Sandbox', 'Production']
+		legal_registration_authority: DF.Data | None
 		legal_registration_number: DF.Data | None
-		legal_registration_type: DF.Literal["", "TL", "EID", "PAS", "CD"]
+		payee_account_id: DF.Data | None
+		legal_registration_type: DF.Literal['', 'TL', 'EID', 'PAS', 'CD']
 		peppol_participant_id: DF.Data
-		status: DF.Literal["Active", "Revoked"]
-		sync_mode: DF.Literal["Live", "Batches"]
+		status: DF.Literal['Active', 'Revoked']
+		sync_mode: DF.Literal['Live', 'Batches']
 		token_expires_at: DF.Datetime | None
 		trn: DF.Data
 		webhook_secret: DF.Password | None
@@ -58,7 +60,11 @@ class UAEEInvoicingSettings(Document):
 				SETTINGS, {'company': self.company, 'status': 'Active', 'name': ['!=', self.name or '']}
 			)
 			if other:
-				fthrow(_('An Active UAE E-Invoicing Settings record already exists for {0}: {1}').format(self.company, other))
+				fthrow(
+					_('An Active UAE E-Invoicing Settings record already exists for {0}: {1}').format(
+						self.company, other
+					)
+				)
 
 	def on_trash(self):
 		fthrow(_('UAE E-Invoicing Settings cannot be deleted. Set Status to Revoked instead.'))

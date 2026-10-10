@@ -75,6 +75,8 @@ class Party:
 	legal_registration_type: str
 	legal_registration_number: str
 	address: Address | None
+	# issuing authority of a trade licence (BTAE-11/12), e.g. DED, IFZA
+	legal_registration_authority: str = ''
 	additional_ids: tuple[tuple[str, str], ...] = ()
 
 
@@ -95,6 +97,8 @@ class InvoiceLine:
 	sac_code: str
 	exemption_reason_code: str
 	rcm_nature_code: str
+	# unit price before the item discount (IBT-148); None or not above unit_price means no discount
+	gross_price: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -112,7 +116,7 @@ class UAEInvoice:
 	issue_date: date
 	issue_time: str
 	due_date: date
-	tax_point_date: date
+	tax_point_date: date | None
 	invoice_type_code: str
 	currency: str
 	exchange_rate: Decimal | None
@@ -134,6 +138,8 @@ class UAEInvoice:
 	tax_amount: Decimal
 	rounding_amount: Decimal
 	payable_amount: Decimal
+	# Payment account identifier (IBT-084), required for a credit transfer (ibr-192-ae)
+	payee_account: str = ''
 
 	@property
 	def is_credit_note(self) -> bool:
@@ -169,10 +175,13 @@ def build_model(si, settings) -> UAEInvoice:
 		issue_date=posting_date,
 		issue_time=str(si.get('posting_time') or '00:00:00').split('.')[0],
 		due_date=_as_date(si.get('due_date')) or posting_date,
-		tax_point_date=_as_date(si.get('uae_tax_point_date')) or posting_date,
+		# only a date before the issue date is reported (ibr-141-ae)
+		tax_point_date=_as_date(si.get('uae_tax_point_date')),
 		invoice_type_code=type_code,
 		currency=si.get('currency') or LOCAL_CURRENCY,
-		exchange_rate=None if (si.get('currency') or LOCAL_CURRENCY) == LOCAL_CURRENCY else q6(si.get('conversion_rate')),
+		exchange_rate=None
+		if (si.get('currency') or LOCAL_CURRENCY) == LOCAL_CURRENCY
+		else q6(si.get('conversion_rate')),
 		profile_execution_id=''.join('1' if cint(si.get(f'uae_transaction_{f}')) else '0' for f in TRANSACTION_FLAGS),
 		buyer_reference=si.get('po_no') or si.get('name') or '',
 		billing_reference_id=ref,
@@ -191,6 +200,7 @@ def build_model(si, settings) -> UAEInvoice:
 		tax_amount=tax_amount,
 		rounding_amount=rounding,
 		payable_amount=q2(tax_inclusive + rounding),
+		payee_account=(settings.get('payee_account_id') or '').strip(),
 	)
 
 
@@ -209,21 +219,38 @@ def _standard_rate(si) -> Decimal:
 
 def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 	template = item.get('item_tax_template')
-	tpl = frappe.db.get_value(
-		'Item Tax Template', template, ['uae_vat_category', 'uae_vat_exemption_reason_code', 'uae_rcm_nature_code'], as_dict=True
-	) if template else None
-	category = category_code(item.get('uae_vat_category') or (tpl and tpl.uae_vat_category) or si.get('uae_vat_category'))
+	tpl = (
+		frappe.db.get_value(
+			'Item Tax Template',
+			template,
+			['uae_vat_category', 'uae_vat_exemption_reason_code', 'uae_rcm_nature_code'],
+			as_dict=True,
+		)
+		if template
+		else None
+	)
+	category = category_code(
+		item.get('uae_vat_category') or (tpl and tpl.uae_vat_category) or si.get('uae_vat_category')
+	)
 	rate = standard_rate if category == 'S' else Decimal('0')
 	net = q2(abs(flt(item.get('amount'))))
 	tax = q2(net * rate / 100) if category == 'S' else q2(0)
-	codes = frappe.db.get_value('Item', item.get('item_code'), ['uae_item_type_code', 'uae_hs_code', 'uae_sac_code'], as_dict=True) or {}
+	codes = (
+		frappe.db.get_value(
+			'Item', item.get('item_code'), ['uae_item_type_code', 'uae_hs_code', 'uae_sac_code'], as_dict=True
+		)
+		or {}
+	)
+	unit_price = q2(abs(flt(item.get('rate'))))
+	# ERPNext discounts the price list rate, or the rate with margin when a margin applies
+	gross_price = q2(abs(flt(item.get('rate_with_margin')) or flt(item.get('price_list_rate'))))
 	return InvoiceLine(
 		id=str(idx),
 		name=item.get('item_name') or item.get('item_code') or '',
 		description=item.get('description') or item.get('item_name') or '',
 		quantity=Decimal(str(abs(flt(item.get('qty'))))),
 		uom=item.get('uom') or item.get('stock_uom') or 'C62',
-		unit_price=q2(abs(flt(item.get('rate')))),
+		unit_price=unit_price,
 		net_amount=net,
 		vat_category=category,
 		vat_rate=rate,
@@ -231,8 +258,11 @@ def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 		item_type_code=codes.get('uae_item_type_code') or '',
 		hs_code=codes.get('uae_hs_code') or '',
 		sac_code=codes.get('uae_sac_code') or '',
-		exemption_reason_code=(tpl and tpl.uae_vat_exemption_reason_code) or si.get('uae_vat_exemption_reason_code') or '',
+		exemption_reason_code=(tpl and tpl.uae_vat_exemption_reason_code)
+		or si.get('uae_vat_exemption_reason_code')
+		or '',
 		rcm_nature_code=(tpl and tpl.uae_rcm_nature_code) or si.get('uae_rcm_nature_code') or '',
+		gross_price=gross_price if gross_price > unit_price else None,
 	)
 
 
@@ -280,6 +310,27 @@ def _address(name: str | None) -> Address | None:
 	)
 
 
+UAE_PEPPOL_SCHEME = '0235'
+
+
+def peppol_endpoint(peppol_id: str, trn: str) -> str:
+	"""A party's Peppol UAE participant '0235:<TIN>': the TIN is the first 10 digits of the
+	15-digit TRN (Fynamics' PINT AE samples, 2026-10-10). A TRN typed as the identifier is
+	cut to its TIN; without a Peppol ID the participant comes from the TRN."""
+	scheme, colon, identifier = (peppol_id or '').strip().partition(':')
+	if not colon:
+		scheme, identifier = UAE_PEPPOL_SCHEME, scheme
+	if not identifier:
+		# a scheme with no identifier ('0235:') is no Peppol ID: the participant comes from the TRN
+		scheme = UAE_PEPPOL_SCHEME
+	trn = (trn or '').strip()
+	if not identifier and len(trn) == 15 and trn.isdigit():
+		identifier = trn
+	if scheme == UAE_PEPPOL_SCHEME and len(identifier) == 15 and identifier.isdigit():
+		identifier = identifier[:10]
+	return f'{scheme}:{identifier}' if identifier else ''
+
+
 def _seller(si, settings) -> Party:
 	from erpnext.setup.doctype.company.company import get_default_company_address
 
@@ -287,9 +338,10 @@ def _seller(si, settings) -> Party:
 	return Party(
 		name=frappe.db.get_value('Company', company, 'company_name') or company or '',
 		trn=settings.get('trn') or '',
-		peppol_id=settings.get('peppol_participant_id') or '',
+		peppol_id=peppol_endpoint(settings.get('peppol_participant_id'), settings.get('trn')),
 		legal_registration_type=settings.get('legal_registration_type') or '',
 		legal_registration_number=settings.get('legal_registration_number') or '',
+		legal_registration_authority=settings.get('legal_registration_authority') or '',
 		address=_address(si.get('company_address') or get_default_company_address(company)),
 		additional_ids=tuple((row.scheme_code, row.id_value) for row in settings.get('additional_seller_ids') or []),
 	)
@@ -297,18 +349,31 @@ def _seller(si, settings) -> Party:
 
 def _buyer(si) -> Party:
 	customer = si.get('customer')
-	c = frappe.db.get_value(
-		'Customer',
-		customer,
-		['customer_name', 'tax_id', 'uae_peppol_id', 'uae_legal_registration_type', 'uae_legal_registration_number', 'customer_primary_address'],
-		as_dict=True,
-	) or frappe._dict()
+	c = (
+		frappe.db.get_value(
+			'Customer',
+			customer,
+			[
+				'customer_name',
+				'tax_id',
+				'uae_peppol_id',
+				'uae_legal_registration_type',
+				'uae_legal_registration_number',
+				'uae_legal_registration_authority',
+				'customer_primary_address',
+			],
+			as_dict=True,
+		)
+		or frappe._dict()
+	)
+	trn = (si.get('tax_id') or c.tax_id or '').strip()
 	return Party(
 		name=si.get('customer_name') or c.customer_name or customer or '',
-		trn=(si.get('tax_id') or c.tax_id or '').strip(),
-		peppol_id=c.uae_peppol_id or '',
+		trn=trn,
+		peppol_id=peppol_endpoint(c.uae_peppol_id, trn),
 		legal_registration_type=c.uae_legal_registration_type or '',
 		legal_registration_number=c.uae_legal_registration_number or '',
+		legal_registration_authority=c.uae_legal_registration_authority or '',
 		address=_address(si.get('customer_address') or c.customer_primary_address),
 	)
 
@@ -330,9 +395,21 @@ def validate_model(m: UAEInvoice) -> list[str]:
 		rule('IBR-BUYER-NAME', 'Buyer legal name is required')
 	if not (m.buyer.trn or m.buyer.peppol_id):
 		rule('IBR-BUYER-ID', 'Buyer must have a TRN or a Peppol ID')
+	seller_address = m.seller.address
+	if not (seller_address and seller_address.street and seller_address.city and seller_address.emirate):
+		rule('IBR-143-AE', 'Seller address needs address line 1, city and emirate (company address)')
 	for label, party in (('Seller', m.seller), ('Buyer', m.buyer)):
 		if party.address and party.address.country_code == LOCAL_COUNTRY_CODE and not party.address.emirate:
 			rule('IBR-EMIRATE', f'{label} address in the UAE must specify the Emirate')
+	for label, party, rule_id in (('Seller', m.seller, 'IBR-172-AE'), ('Buyer', m.buyer, 'IBR-101-AE')):
+		if (
+			party.legal_registration_type == 'TL'
+			and party.legal_registration_number
+			and not party.legal_registration_authority
+		):
+			rule(rule_id, f'{label} trade licence needs its issuing authority (e.g. DED, IFZA)')
+	if m.payment_means_code == '30' and not m.payee_account:
+		rule('IBR-192-AE', 'Credit transfer needs the payee IBAN in UAE E-Invoicing Settings')
 	if m.is_credit_note and not m.credit_note_reason_code:
 		rule('IBR-CN-REASON', 'Credit notes require a credit note reason code')
 	if not m.lines:

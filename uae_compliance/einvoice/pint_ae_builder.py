@@ -57,7 +57,9 @@ def _qty(value: Decimal) -> str:
 def build_invoice_xml(model: UAEInvoice) -> str:
 	credit = model.is_credit_note
 	root_ns = NS_CREDIT_NOTE if credit else NS_INVOICE
-	root = etree.Element(f'{{{root_ns}}}{"CreditNote" if credit else "Invoice"}', nsmap={None: root_ns, 'cac': NS_CAC, 'cbc': NS_CBC})
+	root = etree.Element(
+		f'{{{root_ns}}}{"CreditNote" if credit else "Invoice"}', nsmap={None: root_ns, 'cac': NS_CAC, 'cbc': NS_CBC}
+	)
 	cur = model.currency
 
 	_cbc(root, 'CustomizationID', CUSTOMIZATION_ID)
@@ -70,7 +72,7 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	_cbc(root, 'IssueTime', model.issue_time)
 	if credit:
 		# CreditNote XSD sequence: IssueTime, TaxPointDate, CreditNoteTypeCode, Note, DocumentCurrencyCode ...
-		_cbc(root, 'TaxPointDate', model.tax_point_date.isoformat())
+		_tax_point_date(root, model)
 		_cbc(root, 'CreditNoteTypeCode', model.invoice_type_code)
 		if model.note:
 			_cbc(root, 'Note', model.note)
@@ -80,9 +82,11 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		_cbc(root, 'InvoiceTypeCode', model.invoice_type_code)
 		if model.note:
 			_cbc(root, 'Note', model.note)
-		_cbc(root, 'TaxPointDate', model.tax_point_date.isoformat())
+		_tax_point_date(root, model)
 	_cbc(root, 'DocumentCurrencyCode', cur)
-	_cbc(root, 'TaxCurrencyCode', LOCAL_CURRENCY)
+	# only when it differs from the invoice currency (ibr-077)
+	if cur != LOCAL_CURRENCY:
+		_cbc(root, 'TaxCurrencyCode', LOCAL_CURRENCY)
 	_cbc(root, 'BuyerReference', model.buyer_reference)
 	if credit and model.billing_reference_id:
 		ref = _cac(_cac(root, 'BillingReference'), 'InvoiceDocumentReference')
@@ -93,7 +97,10 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	_party(root, 'AccountingSupplierParty', model.seller)
 	_party(root, 'AccountingCustomerParty', model.buyer)
 
-	_cbc(_cac(root, 'PaymentMeans'), 'PaymentMeansCode', model.payment_means_code)
+	means = _cac(root, 'PaymentMeans')
+	_cbc(means, 'PaymentMeansCode', model.payment_means_code)
+	if model.payee_account:
+		_cbc(_cac(means, 'PayeeFinancialAccount'), 'ID', model.payee_account)
 
 	if model.exchange_rate is not None and cur != LOCAL_CURRENCY:
 		rate = _cac(root, 'TaxExchangeRate')
@@ -115,7 +122,14 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		st = _cac(tax_total, 'TaxSubtotal')
 		_amount(st, 'TaxableAmount', sub.taxable_amount, cur)
 		_amount(st, 'TaxAmount', sub.tax_amount, cur)
-		exemption = next((ln.exemption_reason_code for ln in model.lines if ln.vat_category == sub.category and ln.exemption_reason_code), '')
+		exemption = next(
+			(
+				ln.exemption_reason_code
+				for ln in model.lines
+				if ln.vat_category == sub.category and ln.exemption_reason_code
+			),
+			'',
+		)
 		_tax_category(st, 'TaxCategory', sub.category, sub.rate, exemption)
 
 	total = _cac(root, 'LegalMonetaryTotal')
@@ -137,19 +151,50 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		if ln.description:
 			_cbc(item, 'Description', ln.description)
 		_cbc(item, 'Name', ln.name)
-		for code, list_id in ((ln.hs_code, 'HS'), (ln.sac_code, 'SAC')):
-			if code:
-				_cbc(_cac(item, 'CommodityClassification'), 'ItemClassificationCode', code, listID=list_id)
+		# service accounting code (BTAE-17) with scheme SAC (ibr-189-ae)
+		if ln.sac_code:
+			_cbc(_cac(item, 'AdditionalItemIdentification'), 'ID', ln.sac_code, schemeID='SAC')
+		# PINT AE classifies items by HS code only (ibr-188-ae)
+		if ln.hs_code:
+			_cbc(_cac(item, 'CommodityClassification'), 'ItemClassificationCode', ln.hs_code, listID='HS')
 		_tax_category(item, 'ClassifiedTaxCategory', ln.vat_category, ln.vat_rate)
-		_amount(_cac(line, 'Price'), 'PriceAmount', ln.unit_price, cur)
+		# net price per one unit, with the gross price as base amount (ibr-126-ae)
+		# and the item discount as amount: net = gross - discount (aligned-ibrp-004)
+		gross = ln.gross_price if ln.gross_price and ln.gross_price > ln.unit_price else ln.unit_price
+		price = _cac(line, 'Price')
+		_amount(price, 'PriceAmount', ln.unit_price, cur)
+		_cbc(price, 'BaseQuantity', '1', unitCode=_unit_code(ln.uom))
+		price_allowance = _cac(price, 'AllowanceCharge')
+		_cbc(price_allowance, 'ChargeIndicator', 'false')
+		_amount(price_allowance, 'Amount', gross - ln.unit_price, cur)
+		_amount(price_allowance, 'BaseAmount', gross, cur)
 
 	return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode()
 
 
 def _unit_code(uom: str) -> str:
 	"""UN/ECE Rec 20 code; ERPNext UOMs are free text so fall back to C62 (unit)."""
-	mapping = {'nos': 'C62', 'unit': 'C62', 'each': 'EA', 'kg': 'KGM', 'litre': 'LTR', 'meter': 'MTR', 'hour': 'HUR', 'box': 'BX', 'pcs': 'C62'}
+	mapping = {
+		'nos': 'C62',
+		'unit': 'C62',
+		'each': 'EA',
+		'kg': 'KGM',
+		'litre': 'LTR',
+		'meter': 'MTR',
+		'hour': 'HUR',
+		'box': 'BX',
+		'pcs': 'C62',
+	}
 	return mapping.get((uom or '').lower(), uom if uom and uom.isupper() and len(uom) <= 3 else 'C62')
+
+
+def _tax_point_date(root, model: UAEInvoice):
+	"""VAT point date (IBT-007), reported only when it is before the issue date (ibr-141-ae)
+	and never on a credit note, type 381 or 81 (ibr-124-ae)."""
+	if model.is_credit_note:
+		return
+	if model.tax_point_date and model.tax_point_date < model.issue_date:
+		_cbc(root, 'TaxPointDate', model.tax_point_date.isoformat())
 
 
 def _party(parent, tag: str, party):
@@ -183,7 +228,10 @@ def _party(parent, tag: str, party):
 	legal = _cac(el, 'PartyLegalEntity')
 	_cbc(legal, 'RegistrationName', party.name)
 	if party.legal_registration_number:
-		_cbc(legal, 'CompanyID', party.legal_registration_number, schemeAgencyID=party.legal_registration_type)
+		attrs = {'schemeAgencyID': party.legal_registration_type}
+		if party.legal_registration_authority:
+			attrs['schemeAgencyName'] = party.legal_registration_authority
+		_cbc(legal, 'CompanyID', party.legal_registration_number, **attrs)
 	return el
 
 

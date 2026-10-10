@@ -13,6 +13,8 @@
   "trn",
   "legal_registration_type",
   "legal_registration_number",
+  "legal_registration_authority",
+  "payee_account_id",
   "section_break_ids",
   "additional_seller_ids",
   "integration_tab",
@@ -89,6 +91,18 @@
    "label": "Legal Registration Number"
   },
   {
+   "description": "Issuing authority of the trade licence, e.g. DED, IFZA, DMCC (BTAE-12). Required for type TL.",
+   "fieldname": "legal_registration_authority",
+   "fieldtype": "Data",
+   "label": "Legal Registration Authority"
+  },
+  {
+   "description": "IBAN the buyer pays into: required when the payment means is credit transfer (30) (IBT-084).",
+   "fieldname": "payee_account_id",
+   "fieldtype": "Data",
+   "label": "Payee Account (IBAN)"
+  },
+  {
    "fieldname": "section_break_ids",
    "fieldtype": "Section Break",
    "label": "Additional Seller IDs"
@@ -130,7 +144,7 @@
    "options": "Live\nBatches"
   },
   {
-   "description": "e.g. 0235:100123456700003",
+   "description": "0235 followed by the 10-digit TIN (the first 10 digits of the TRN), e.g. 0235:1000000000. A full TRN is cut to its TIN.",
    "fieldname": "peppol_participant_id",
    "fieldtype": "Data",
    "label": "Peppol Participant ID",
@@ -222,7 +236,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-09 21:00:00.000000",
+ "modified": "2026-10-10 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing Settings",

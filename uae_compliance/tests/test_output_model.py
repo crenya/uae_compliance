@@ -159,6 +159,9 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual(peppol_endpoint('139000000000003', ''), '0235:1390000000')
 		self.assertEqual(peppol_endpoint('0088:5790000435968', ''), '0088:5790000435968')
 		self.assertEqual(peppol_endpoint('', ''), '')
+		# a scheme without an identifier falls back to the TRN, never '0235:0235'
+		self.assertEqual(peppol_endpoint('0235:', '139000000000003'), '0235:1390000000')
+		self.assertEqual(peppol_endpoint('0235:', ''), '')
 
 	def test_trade_licence_authority_and_payee_iban_are_required(self):
 		settings = get_settings()

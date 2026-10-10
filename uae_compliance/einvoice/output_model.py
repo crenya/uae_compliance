@@ -317,9 +317,12 @@ def peppol_endpoint(peppol_id: str, trn: str) -> str:
 	"""A party's Peppol UAE participant '0235:<TIN>': the TIN is the first 10 digits of the
 	15-digit TRN (Fynamics' PINT AE samples, 2026-10-10). A TRN typed as the identifier is
 	cut to its TIN; without a Peppol ID the participant comes from the TRN."""
-	scheme, _, identifier = (peppol_id or '').strip().partition(':')
-	if not identifier:
+	scheme, colon, identifier = (peppol_id or '').strip().partition(':')
+	if not colon:
 		scheme, identifier = UAE_PEPPOL_SCHEME, scheme
+	if not identifier:
+		# a scheme with no identifier ('0235:') is no Peppol ID: the participant comes from the TRN
+		scheme = UAE_PEPPOL_SCHEME
 	trn = (trn or '').strip()
 	if not identifier and len(trn) == 15 and trn.isdigit():
 		identifier = trn

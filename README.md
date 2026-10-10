@@ -1,26 +1,219 @@
 # UAE Compliance
 
-UAE FTA e-invoicing for ERPNext v15: generates **PINT AE (UBL 2.1)** documents from Sales Invoices / Credit Notes and transmits them through an **Accredited Service Provider** (Peppol 5-corner model). Follows the `ksa_compliance` standard design (per-company settings, Sales Invoice Additional Fields with `is_latest`, batch/live sync, integration & webhook logs, workspace/dashboard/reports).
+UAE VAT e-invoicing for ERPNext v15.
 
-## Features
-- `UAE E-Invoicing Settings` per company: TRN, Peppol participant ID, ASP provider (**Flick Network** / Generic), OAuth or API key, Live or Batches sync, webhook registration.
-- On Sales Invoice submit: PINT AE rule validation (IBR-style messages), `UAE Sales Invoice Additional Fields` record with the XML (XSD-valid Invoice / CreditNote), buyer snapshot, transaction-type code.
-- Status machine `Ready For Batch → Submitted → Accepted / Accepted with warnings / Rejected / Resend / Failed`, mirrored onto the Sales Invoice; transmitted invoices cannot be cancelled.
-- Hourly batch submission + status polling (`hourly_long`), "Submit to ASP" / "Fix Rejection" buttons, authenticated webhook (`/api/method/uae_compliance.einvoice.webhook.asp_webhook`).
-- Workspace **UAE E-Invoicing** with integration chart, number cards, reports and the E-Invoicing Sync page.
+The UAE e-invoicing system (Ministerial Decisions No. 243 and 244 of 2025) uses the **Peppol 5-corner model**: invoices are written in **PINT AE** (UBL 2.1), exchanged through an **Accredited Service Provider (ASP)**, and reported by the ASP to the Federal Tax Authority (FTA). There is no direct ERP-to-FTA connection. This app turns ERPNext Sales Invoices into PINT AE e-invoices, sends them through your ASP, follows their status, and receives your suppliers' e-invoices.
 
-## Install
+| Phase | Who | ASP appointed by | Mandatory from |
+|---|---|---|---|
+| Pilot / voluntary | Selected taxpayers, volunteers | | 1 July 2026 |
+| 1 | Revenue of AED 50 million or more | 30 October 2026 (extended from 31 July by the May 2026 amendment) | 1 January 2027 |
+| 2 | Revenue below AED 50 million | 31 March 2027 | 1 July 2027 |
+| Government | In-scope government entities | 31 March 2027 | 1 October 2027 |
+
+Dates are from the Ministry of Finance announcements. Check the current decision text before relying on them.
+
+Only **B2B and B2G** are in scope. B2C sales are not e-invoiced, and no QR code is required.
+
+## What it does
+
+**Sales e-invoices (outgoing)**
+- Sales Invoice → Tax Invoice (380), or Commercial Invoice (480) when every line is out of scope.
+- Credit notes (381 / 81) against an ERPNext invoice, with the FTA reason code (Article 61(1) cases A–E, or VD for a volume discount).
+- Transaction-type flags (free zone, deemed supply, profit margin, summary, continuous supply, disclosed agent, e-commerce, export).
+- **Exports**: a buyer that is not on Peppol is reported with the FTA participant `0235:9900000099`, with the deliver-to address.
+- Standard, zero-rated, exempt, out-of-scope and reverse-charge lines, with their reason and nature codes.
+- Submit gate: an invoice that would fail PINT AE validation cannot be submitted, and the message names the rule (e.g. *IBR-143-AE*).
+- Sending: on submit (*Live*), or hourly (*Batches*). Temporary failures are marked *Resend* and retried.
+- A transmitted e-invoice cannot be cancelled. Reverse it with a credit note.
+
+**Supplier e-invoices (incoming)**
+- Fetched hourly from the ASP and stored as *UAE Incoming E-Invoice*, with the ASP and FTA status.
+- Drafted as a Purchase Invoice, never submitted automatically:
+  - supplier matched by Peppol ID, then TRN;
+  - expense account from Item → Item Group → Brand → settings;
+  - totals exactly as the supplier e-invoiced them.
+- A supplier credit note becomes a return against the original bill. Anything unclear is marked *Needs Review*.
+
+**Monitoring**
+- **E-Invoicing** workspace:
+  - dashboard and integration chart;
+  - number cards for accepted, rejected, pending and failed e-invoices, credit notes, and incoming e-invoices to review;
+  - Integration Details and Summary reports;
+  - the **UAE E-Invoicing Readiness** report;
+  - the E-Invoicing Sync page.
+- Every ASP call is logged (*UAE Integration Log*); tokens and secrets are masked.
+- **Alerts**: a Failed or Rejected e-invoice, or a supplier e-invoice needing review, notifies the users of the company's *Alert Role*, in the desk and by email.
+
+## Requirements
+
+- Frappe and ERPNext **v15**
+- A contract with an FTA-accredited ASP, with sandbox credentials first, then production. Supported providers:
+  - **Fynamics** (ASP ID 159905; implemented and tested live in the sandbox)
+  - Flick Network and a generic REST ASP (adapters)
+- The company's TRN, trade licence (number and issuing authority) and complete address
+
+## Installation
+
 ```bash
-bench get-app uae_compliance
-bench --site <site> install-app uae_compliance
+cd ~/frappe-bench
+bench get-app https://github.com/crenya/uae_compliance.git
+bench --site your-site install-app uae_compliance
+bench --site your-site migrate
+bench restart
 ```
-Custom fields are installed from `uae_compliance/uae_compliance/custom/*.json` on install/migrate.
 
-## Tests
+On install and on every migrate, the app creates its custom fields (from `uae_compliance/uae_compliance/custom/*.json`) and the **E-Invoicing** workspace.
+
+The scheduler must be running (`bench --site your-site enable-scheduler`). Every hour, the app uses it to:
+- send pending e-invoices;
+- poll statuses;
+- fetch supplier e-invoices.
+
+## Configuration
+
+Work through these steps in the **sandbox** first.
+
+### 1. Company
+
+- **Tax ID**: the 15-digit TRN.
+- **Company address** (*is your company address*): Address Line 1, City and **Emirate** (IBR-143-AE).
+
+### 2. UAE E-Invoicing Settings (one Active record per company)
+
+| Field | Value |
+|---|---|
+| Enabled | ✔ |
+| TRN | 15 digits |
+| Legal Registration Type / Number / Authority | Usually TL, the trade licence number, and its issuing authority, e.g. `DED`, `DMCC` or `IFZA` (IBR-172-AE) |
+| Payee Account (IBAN) | The account buyers pay into. Required for credit transfer, payment means 30 (IBR-192-AE). |
+| ASP Provider | Fynamics |
+| Environment | Sandbox, later Production |
+| ASP Base URL | Blank for Fynamics. The URL follows Environment. |
+| Client ID / Client Secret | Fynamics OAuth credentials (BAO → Profile → OAuth Credentials) |
+| Peppol Participant ID | `0235:` + the 10-digit TIN, i.e. the first 10 digits of the TRN. A full TRN is cut to its TIN. |
+| Sync Mode | *Live* (send on submit) or *Batches* (hourly) |
+| Alert Role | Who is alerted on failures (default *Accounts Manager*) |
+| Fetch Incoming E-Invoices | ✔ to receive supplier e-invoices |
+| Default Expense Account / Input VAT Account | Used for drafted Purchase Invoices |
+
+Use **Verify Credentials** to test the login. Fynamics tokens are obtained with OAuth client credentials, stored encrypted, and refreshed automatically. Fynamics sends no webhooks, so statuses are polled.
+
+### 3. Customers
+
+- **Tax ID**: the buyer's 15-digit TRN.
+- **Peppol ID**: only when it differs from `0235:<TIN>`. Leave it blank for an export buyer that is not on Peppol.
+- **Legal Registration Type / Number / Authority** (IBR-101-AE).
+- **Address**: for a UAE buyer, with its **Emirate**.
+
+### 4. Suppliers
+
+- **Tax ID** (TRN) and, if known, **Peppol ID**. Incoming e-invoices are matched on these. An unknown supplier leaves the e-invoice *Needs Review*, with a *Create Supplier* button.
+
+### 5. Items
+
+- **UAE Item Type**:
+  - *G* goods need the **HS Code**;
+  - *S* services need the **SAC Code**;
+  - *B* both need both codes.
+- UOMs map to UN/ECE codes (Nos → C62, Kg → KGM, Hour → HUR, …). Other UOMs are sent as C62 unless their name is already a code.
+
+### 6. Taxes
+
+- Set **VAT Category** on the Item Tax Template: Standard (S), Zero Rated (Z), Exempt (E), Out of Scope (O) or Reverse Charge (AE). A line or the invoice can override it.
+- Exempt lines need a **VAT Exemption Reason Code**.
+- Reverse-charge lines need a **Reverse Charge Nature Code**.
+- **Mode of Payment → Payment Means Code** (UNTDID 4461, e.g. 10 cash, 30 credit transfer, 48 card). Default: 30.
+
+### 7. Credit notes and exports
+
+- **Credit note**: *Create → Return / Credit Note*. Choose the **Credit Note Reason Code**:
+  - `DL8.61.1.A` supply cancelled
+  - `DL8.61.1.B` tax treatment changed
+  - `DL8.61.1.C` consideration altered
+  - `DL8.61.1.D` goods or consideration returned
+  - `DL8.61.1.E` tax charged in error
+  - `VD` volume discount, which carries no reference to an original invoice
+- **Export**: tick **Export** on the Sales Invoice. Give a shipping address (or a customer address) with street, city, region and country (IBR-152-AE).
+
+### 8. Check before go-live
+
+- Run the **UAE E-Invoicing Readiness** report. It lists everything that would stop the company's e-invoices:
+  - settings, credentials and scheduler;
+  - the company address;
+  - customers without a TRN, Peppol ID or emirate;
+  - items without HS or SAC codes.
+- Go live when the report is empty, apart from the Environment row you are about to change.
+- Send one invoice, one credit note and one export in the sandbox. Follow them under *E-Invoices*.
+
+## Going live (sandbox → production)
+
+Fynamics production process (Fynamics UAE Production Readiness Checklist):
+
+1. **Client, in EmaraTax:** nominate Fynamics as the ASP, **ASP ID 159905**.
+2. **Send Fynamics the BAO details:**
+   - admin name, email and phone;
+   - company name, TRN, and address with ZIP;
+   - tentative start date.
+
+   Or reply *Use sandbox details*.
+3. **Fynamics** provisions the production account within one business day.
+4. **In the production BAO (https://uae.fynamicstax.com/bao):**
+   - log in and review the plan;
+   - add the company's **VAT (TRN)**;
+   - take the production OAuth Client ID / Secret.
+5. **UAE E-Invoicing Settings:**
+   - Environment = **Production**, with ASP Base URL blank;
+   - production Client ID / Secret.
+6. **Replace any sandbox placeholders**, such as a test trade-licence authority or IBAN, with the real values.
+7. Rotate any credentials that were shared during testing.
+8. Run **UAE E-Invoicing Readiness**. It must be empty.
+9. Send one low-value invoice and confirm that it is *Accepted*.
+10. Make sure the scheduler is running, and that the **Alert Role** has users with working email (an outgoing Email Account is set up).
+
+The rate limit is 300 requests per minute per IP. Invoices are sent one at a time, well below it.
+
+## Daily operation
+
+**E-invoice statuses** (on the Sales Invoice and its *UAE Sales Invoice Additional Fields* record)
+
+| Status | Meaning | Action |
+|---|---|---|
+| Ready For Batch | Waiting for the next batch | none, or **Submit to ASP** |
+| Submitted | Validated by the ASP, being delivered / reported | none |
+| Accepted | Delivered and reported to the FTA | none |
+| Resend | Temporary failure, retried in the next batch | none |
+| Failed / Rejected | Needs a person; the alert says why | fix the data, then **Fix Rejection** on the e-invoice record (creates a new attempt), or reverse with a credit note |
+
+**Incoming statuses**
+- Received → Draft Created or **Needs Review** → **Processed** (the Purchase Invoice is submitted).
+- Cancelling or deleting the draft sets the record back to Received, so it can be drafted again.
+- *ASP Status* and *FTA Reporting (C5)* show the supplier e-invoice's own status.
+
+To run the batch now, use the **E-Invoicing Sync** page.
+
+## Known limitations
+
+Checked against PINT AE and the Fynamics UAE sandbox on 10 October 2026.
+
+| Topic | Status |
+|---|---|
+| **Debit notes, prepayment invoices** | Not part of PINT AE (only types 380/480 and 381/81). An advance is deducted on the final invoice (PrepaidAmount). |
+| **Foreign currency** | Issue invoices in AED. A non-AED invoice must also carry its VAT total in AED (ibr-175), which is not built yet. |
+| **Other FTA participants** | Only the export participant `9900000099` is used. Buyers not subject to e-invoicing (`9900000098`) and deemed supplies (`9900000097`) are not handled yet. |
+| **Self-billing** | Not supported. |
+| **B2C, QR code** | Out of scope of the UAE mandate. |
+
+## Development
+
 ```bash
-bench --site <dev-site> run-tests --app uae_compliance
+bench --site test-site run-tests --app uae_compliance
 ```
-See `docs/VERIFICATION.md` for the runtime verification log and `docs/superpowers/specs/` for the design.
+
+Format and lint only the files you change (`pre-commit run --files <files>`): the repository is not formatted as a whole.
+
+Tests cover the builder, the submit gate, ASP transport, retries, credit notes, exports, incoming e-invoices, reports, the workspace and alerts. Several cases use documents that Fynamics accepted live. See `docs/VERIFICATION.md` for the runtime verification log and `docs/UAE_EINVOICING_STUDY.md` for the mandate study.
 
 ## License
+
 MIT

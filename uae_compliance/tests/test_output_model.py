@@ -6,7 +6,7 @@ from decimal import Decimal
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from uae_compliance.einvoice.output_model import build_model, category_code, q2, validate_model
+from uae_compliance.einvoice.output_model import build_model, category_code, peppol_endpoint, q2, validate_model
 from uae_compliance.tests.fixtures import (
 	ABBR,
 	BUYER_TRN,
@@ -48,7 +48,7 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual(m.currency, 'AED')
 		self.assertIsNone(m.exchange_rate)
 		self.assertEqual(m.seller.trn, SELLER_TRN)
-		self.assertEqual(m.seller.peppol_id, f'0235:{SELLER_TRN}')
+		self.assertEqual(m.seller.peppol_id, f'0235:{SELLER_TRN[:10]}')
 		self.assertEqual(m.buyer.trn, BUYER_TRN)
 		self.assertEqual(m.buyer.address.emirate, 'DXB')
 		self.assertEqual(m.buyer.address.country_code, 'AE')
@@ -134,3 +134,12 @@ class TestOutputModel(FrappeTestCase):
 			self.assertIn('IBR-ITEM-TYPE', rules(build_model(si, get_settings())))
 		finally:
 			frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'S', 'uae_hs_code': ''})
+
+	def test_peppol_endpoint_is_the_tin(self):
+		# Fynamics' PINT AE samples: EndpointID 0235 + 10-digit TIN, CompanyID the 15-digit TRN
+		self.assertEqual(peppol_endpoint('0235:138000000000003', ''), '0235:1380000000')
+		self.assertEqual(peppol_endpoint('0235:1380000000', '138000000000003'), '0235:1380000000')
+		self.assertEqual(peppol_endpoint('', '139000000000003'), '0235:1390000000')
+		self.assertEqual(peppol_endpoint('139000000000003', ''), '0235:1390000000')
+		self.assertEqual(peppol_endpoint('0088:5790000435968', ''), '0088:5790000435968')
+		self.assertEqual(peppol_endpoint('', ''), '')

@@ -280,6 +280,24 @@ def _address(name: str | None) -> Address | None:
 	)
 
 
+UAE_PEPPOL_SCHEME = '0235'
+
+
+def peppol_endpoint(peppol_id: str, trn: str) -> str:
+	"""A party's Peppol UAE participant '0235:<TIN>': the TIN is the first 10 digits of the
+	15-digit TRN (Fynamics' PINT AE samples, 2026-10-10). A TRN typed as the identifier is
+	cut to its TIN; without a Peppol ID the participant comes from the TRN."""
+	scheme, _, identifier = (peppol_id or '').strip().partition(':')
+	if not identifier:
+		scheme, identifier = UAE_PEPPOL_SCHEME, scheme
+	trn = (trn or '').strip()
+	if not identifier and len(trn) == 15 and trn.isdigit():
+		identifier = trn
+	if scheme == UAE_PEPPOL_SCHEME and len(identifier) == 15 and identifier.isdigit():
+		identifier = identifier[:10]
+	return f'{scheme}:{identifier}' if identifier else ''
+
+
 def _seller(si, settings) -> Party:
 	from erpnext.setup.doctype.company.company import get_default_company_address
 
@@ -287,7 +305,7 @@ def _seller(si, settings) -> Party:
 	return Party(
 		name=frappe.db.get_value('Company', company, 'company_name') or company or '',
 		trn=settings.get('trn') or '',
-		peppol_id=settings.get('peppol_participant_id') or '',
+		peppol_id=peppol_endpoint(settings.get('peppol_participant_id'), settings.get('trn')),
 		legal_registration_type=settings.get('legal_registration_type') or '',
 		legal_registration_number=settings.get('legal_registration_number') or '',
 		address=_address(si.get('company_address') or get_default_company_address(company)),
@@ -303,10 +321,11 @@ def _buyer(si) -> Party:
 		['customer_name', 'tax_id', 'uae_peppol_id', 'uae_legal_registration_type', 'uae_legal_registration_number', 'customer_primary_address'],
 		as_dict=True,
 	) or frappe._dict()
+	trn = (si.get('tax_id') or c.tax_id or '').strip()
 	return Party(
 		name=si.get('customer_name') or c.customer_name or customer or '',
-		trn=(si.get('tax_id') or c.tax_id or '').strip(),
-		peppol_id=c.uae_peppol_id or '',
+		trn=trn,
+		peppol_id=peppol_endpoint(c.uae_peppol_id, trn),
 		legal_registration_type=c.uae_legal_registration_type or '',
 		legal_registration_number=c.uae_legal_registration_number or '',
 		address=_address(si.get('customer_address') or c.customer_primary_address),

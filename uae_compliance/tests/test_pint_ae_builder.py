@@ -48,7 +48,8 @@ class TestPintAeBuilder(FrappeTestCase):
 		root = self.root()
 		ep = root.find('cac:AccountingSupplierParty/cac:Party/cbc:EndpointID', NS)
 		self.assertEqual(ep.get('schemeID'), '0235')
-		self.assertEqual(ep.text, SELLER_TRN)
+		# the Peppol UAE participant is the 10-digit TIN; the TRN stays in PartyTaxScheme
+		self.assertEqual(ep.text, SELLER_TRN[:10])
 		self.assertEqual(root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cbc:CompanyID', namespaces=NS), SELLER_TRN)
 		self.assertEqual(root.findtext('cac:AccountingSupplierParty/cac:Party/cac:PartyTaxScheme/cac:TaxScheme/cbc:ID', namespaces=NS), 'VAT')
 		self.assertEqual(root.findtext('cac:AccountingCustomerParty/cac:Party/cac:PostalAddress/cbc:CountrySubentity', namespaces=NS), 'DXB')

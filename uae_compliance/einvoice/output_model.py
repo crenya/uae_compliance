@@ -75,6 +75,8 @@ class Party:
 	legal_registration_type: str
 	legal_registration_number: str
 	address: Address | None
+	# issuing authority of a trade licence (BTAE-11/12), e.g. DED, IFZA
+	legal_registration_authority: str = ''
 	additional_ids: tuple[tuple[str, str], ...] = ()
 
 
@@ -112,7 +114,7 @@ class UAEInvoice:
 	issue_date: date
 	issue_time: str
 	due_date: date
-	tax_point_date: date
+	tax_point_date: date | None
 	invoice_type_code: str
 	currency: str
 	exchange_rate: Decimal | None
@@ -134,6 +136,8 @@ class UAEInvoice:
 	tax_amount: Decimal
 	rounding_amount: Decimal
 	payable_amount: Decimal
+	# Payment account identifier (IBT-084), required for a credit transfer (ibr-192-ae)
+	payee_account: str = ''
 
 	@property
 	def is_credit_note(self) -> bool:
@@ -169,7 +173,8 @@ def build_model(si, settings) -> UAEInvoice:
 		issue_date=posting_date,
 		issue_time=str(si.get('posting_time') or '00:00:00').split('.')[0],
 		due_date=_as_date(si.get('due_date')) or posting_date,
-		tax_point_date=_as_date(si.get('uae_tax_point_date')) or posting_date,
+		# only a date before the issue date is reported (ibr-141-ae)
+		tax_point_date=_as_date(si.get('uae_tax_point_date')),
 		invoice_type_code=type_code,
 		currency=si.get('currency') or LOCAL_CURRENCY,
 		exchange_rate=None if (si.get('currency') or LOCAL_CURRENCY) == LOCAL_CURRENCY else q6(si.get('conversion_rate')),
@@ -191,6 +196,7 @@ def build_model(si, settings) -> UAEInvoice:
 		tax_amount=tax_amount,
 		rounding_amount=rounding,
 		payable_amount=q2(tax_inclusive + rounding),
+		payee_account=(settings.get('payee_account_id') or '').strip(),
 	)
 
 
@@ -308,6 +314,7 @@ def _seller(si, settings) -> Party:
 		peppol_id=peppol_endpoint(settings.get('peppol_participant_id'), settings.get('trn')),
 		legal_registration_type=settings.get('legal_registration_type') or '',
 		legal_registration_number=settings.get('legal_registration_number') or '',
+		legal_registration_authority=settings.get('legal_registration_authority') or '',
 		address=_address(si.get('company_address') or get_default_company_address(company)),
 		additional_ids=tuple((row.scheme_code, row.id_value) for row in settings.get('additional_seller_ids') or []),
 	)
@@ -318,7 +325,15 @@ def _buyer(si) -> Party:
 	c = frappe.db.get_value(
 		'Customer',
 		customer,
-		['customer_name', 'tax_id', 'uae_peppol_id', 'uae_legal_registration_type', 'uae_legal_registration_number', 'customer_primary_address'],
+		[
+			'customer_name',
+			'tax_id',
+			'uae_peppol_id',
+			'uae_legal_registration_type',
+			'uae_legal_registration_number',
+			'uae_legal_registration_authority',
+			'customer_primary_address',
+		],
 		as_dict=True,
 	) or frappe._dict()
 	trn = (si.get('tax_id') or c.tax_id or '').strip()
@@ -328,6 +343,7 @@ def _buyer(si) -> Party:
 		peppol_id=peppol_endpoint(c.uae_peppol_id, trn),
 		legal_registration_type=c.uae_legal_registration_type or '',
 		legal_registration_number=c.uae_legal_registration_number or '',
+		legal_registration_authority=c.uae_legal_registration_authority or '',
 		address=_address(si.get('customer_address') or c.customer_primary_address),
 	)
 
@@ -349,9 +365,17 @@ def validate_model(m: UAEInvoice) -> list[str]:
 		rule('IBR-BUYER-NAME', 'Buyer legal name is required')
 	if not (m.buyer.trn or m.buyer.peppol_id):
 		rule('IBR-BUYER-ID', 'Buyer must have a TRN or a Peppol ID')
+	seller_address = m.seller.address
+	if not (seller_address and seller_address.street and seller_address.city and seller_address.emirate):
+		rule('IBR-143-AE', 'Seller address needs address line 1, city and emirate (company address)')
 	for label, party in (('Seller', m.seller), ('Buyer', m.buyer)):
 		if party.address and party.address.country_code == LOCAL_COUNTRY_CODE and not party.address.emirate:
 			rule('IBR-EMIRATE', f'{label} address in the UAE must specify the Emirate')
+	for label, party, rule_id in (('Seller', m.seller, 'IBR-172-AE'), ('Buyer', m.buyer, 'IBR-101-AE')):
+		if party.legal_registration_type == 'TL' and party.legal_registration_number and not party.legal_registration_authority:
+			rule(rule_id, f'{label} trade licence needs its issuing authority (e.g. DED, IFZA)')
+	if m.payment_means_code == '30' and not m.payee_account:
+		rule('IBR-192-AE', 'Credit transfer needs the payee IBAN in UAE E-Invoicing Settings')
 	if m.is_credit_note and not m.credit_note_reason_code:
 		rule('IBR-CN-REASON', 'Credit notes require a credit note reason code')
 	if not m.lines:

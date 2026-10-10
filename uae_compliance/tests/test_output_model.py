@@ -10,6 +10,8 @@ from uae_compliance.einvoice.output_model import build_model, category_code, pep
 from uae_compliance.tests.fixtures import (
 	ABBR,
 	BUYER_TRN,
+	COMPANY,
+	CUSTOMER,
 	ITEM,
 	SELLER_TRN,
 	get_settings,
@@ -143,3 +145,22 @@ class TestOutputModel(FrappeTestCase):
 		self.assertEqual(peppol_endpoint('139000000000003', ''), '0235:1390000000')
 		self.assertEqual(peppol_endpoint('0088:5790000435968', ''), '0088:5790000435968')
 		self.assertEqual(peppol_endpoint('', ''), '')
+
+	def test_trade_licence_authority_and_payee_iban_are_required(self):
+		settings = get_settings()
+		settings.legal_registration_authority = ''
+		settings.payee_account_id = ''
+		errors = validate_model(build_model(make_sales_invoice(submit=False), settings))
+		self.assertTrue([e for e in errors if e.startswith('IBR-172-AE')])
+		self.assertTrue([e for e in errors if e.startswith('IBR-192-AE')])
+		frappe.db.set_value('Customer', CUSTOMER, 'uae_legal_registration_authority', '')
+		self.addCleanup(frappe.db.set_value, 'Customer', CUSTOMER, 'uae_legal_registration_authority', 'DED')
+		errors = validate_model(build_model(make_sales_invoice(submit=False), get_settings()))
+		self.assertEqual([e[:10] for e in errors], ['IBR-101-AE'])
+
+	def test_seller_address_is_required(self):
+		frappe.db.set_value('Address', f'{COMPANY}-Billing', 'uae_emirate', '')
+		self.addCleanup(frappe.db.set_value, 'Address', f'{COMPANY}-Billing', 'uae_emirate', 'DXB')
+		errors = validate_model(build_model(make_sales_invoice(submit=False), get_settings()))
+		self.assertTrue([e for e in errors if e.startswith('IBR-143-AE')])
+

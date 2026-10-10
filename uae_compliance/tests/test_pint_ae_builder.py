@@ -11,7 +11,15 @@ from uae_compliance.einvoice.pint_ae_builder import (
 	build_invoice_xml,
 	validate_against_xsd,
 )
-from uae_compliance.tests.fixtures import ABBR, ITEM, SELLER_TRN, get_settings, make_sales_invoice, make_test_masters
+from uae_compliance.tests.fixtures import (
+	ABBR,
+	ITEM,
+	PAYEE_IBAN,
+	SELLER_TRN,
+	get_settings,
+	make_sales_invoice,
+	make_test_masters,
+)
 
 NS = {
 	'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
@@ -41,7 +49,9 @@ class TestPintAeBuilder(FrappeTestCase):
 		self.assertEqual(root.findtext('cbc:ProfileExecutionID', namespaces=NS), '00000000')
 		self.assertEqual(root.findtext('cbc:InvoiceTypeCode', namespaces=NS), '380')
 		self.assertEqual(root.findtext('cbc:DocumentCurrencyCode', namespaces=NS), 'AED')
-		self.assertEqual(root.findtext('cbc:TaxCurrencyCode', namespaces=NS), 'AED')
+		# an AED invoice carries no tax currency code (ibr-077), nor a VAT point date not before issue (ibr-141-ae)
+		self.assertIsNone(root.find('cbc:TaxCurrencyCode', NS))
+		self.assertIsNone(root.find('cbc:TaxPointDate', NS))
 		self.assertEqual(root.findtext('cbc:IssueDate', namespaces=NS), '2026-08-20')
 
 	def test_parties(self):
@@ -66,7 +76,8 @@ class TestPintAeBuilder(FrappeTestCase):
 		self.assertEqual(root.find('cac:LegalMonetaryTotal/cbc:PayableAmount', NS).get('currencyID'), 'AED')
 		self.assertEqual(root.findtext('cac:InvoiceLine/cbc:InvoicedQuantity', namespaces=NS), '2')
 		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Price/cbc:PriceAmount', namespaces=NS), '100.00')
-		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Item/cac:CommodityClassification/cbc:ItemClassificationCode', namespaces=NS), '998313')
+		# the SAC code of a service is not an item classification: PINT AE takes HS only (ibr-188-ae)
+		self.assertIsNone(root.find('cac:InvoiceLine/cac:Item/cac:CommodityClassification', NS))
 
 	def test_reverse_charge_zero_tax(self):
 		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
@@ -94,3 +105,24 @@ class TestPintAeBuilder(FrappeTestCase):
 	def test_schema_invalid_is_reported(self):
 		bad = self.xml().replace('<cbc:ID>', '<cbc:Bogus>', 1).replace('</cbc:ID>', '</cbc:Bogus>', 1)
 		self.assertTrue(validate_against_xsd(bad))
+
+	def test_live_pint_ae_rules(self):
+		# rules Fynamics' sandbox enforced on the first live invoice (2026-10-10)
+		root = self.root()
+		price = root.find('cac:InvoiceLine/cac:Price', NS)
+		self.assertEqual(price.findtext('cbc:BaseQuantity', namespaces=NS), '1')
+		self.assertEqual(price.find('cbc:BaseQuantity', NS).get('unitCode'), root.find('cac:InvoiceLine/cbc:InvoicedQuantity', NS).get('unitCode'))
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:ChargeIndicator', namespaces=NS), 'false')
+		self.assertEqual(price.findtext('cac:AllowanceCharge/cbc:BaseAmount', namespaces=NS), '100.00')
+		for party in ('AccountingSupplierParty', 'AccountingCustomerParty'):
+			legal = root.find(f'cac:{party}/cac:Party/cac:PartyLegalEntity/cbc:CompanyID', NS)
+			self.assertEqual((legal.get('schemeAgencyID'), legal.get('schemeAgencyName')), ('TL', 'DED'), party)
+		self.assertEqual(root.findtext('cac:PaymentMeans/cbc:PaymentMeansCode', namespaces=NS), '30')
+		self.assertEqual(root.findtext('cac:PaymentMeans/cac:PayeeFinancialAccount/cbc:ID', namespaces=NS), PAYEE_IBAN)
+
+	def test_tax_currency_and_vat_point_date_when_they_apply(self):
+		usd = self.root(currency='USD', conversion_rate=3.6725, debit_to=f'Debtors USD - {ABBR}')
+		self.assertEqual(usd.findtext('cbc:TaxCurrencyCode', namespaces=NS), 'AED')
+		earlier = self.root(uae_tax_point_date='2026-08-15')
+		self.assertEqual(earlier.findtext('cbc:TaxPointDate', namespaces=NS), '2026-08-15')
+

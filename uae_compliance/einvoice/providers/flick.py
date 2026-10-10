@@ -145,7 +145,7 @@ def build_flick_payload(model: UAEInvoice) -> dict:
 		'due_date': model.due_date.isoformat(),
 		'document_type': model.invoice_type_code,
 		'note': model.note,
-		'tax_point_date': model.tax_point_date.isoformat(),
+		'tax_point_date': (model.tax_point_date or model.issue_date).isoformat(),
 		'document_currency': model.currency,
 		'buyer_reference': model.buyer_reference,
 		'document_references': [],

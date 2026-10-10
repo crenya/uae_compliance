@@ -36,7 +36,9 @@ class UAEEInvoicingSettings(Document):
 		company: DF.Link
 		enabled: DF.Check
 		environment: DF.Literal["Sandbox", "Production"]
+		legal_registration_authority: DF.Data | None
 		legal_registration_number: DF.Data | None
+		payee_account_id: DF.Data | None
 		legal_registration_type: DF.Literal["", "TL", "EID", "PAS", "CD"]
 		peppol_participant_id: DF.Data
 		status: DF.Literal["Active", "Revoked"]

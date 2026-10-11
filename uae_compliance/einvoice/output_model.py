@@ -153,6 +153,10 @@ class UAEInvoice:
 	payee_account: str = ''
 	# deliver-to address of an export (IBG-15, ibr-152-ae)
 	delivery: Address | None = None
+	# advance invoices this final invoice deducts (IBT-025/026), MoF e-invoicing guidelines Appendix 5
+	advance_references: tuple[tuple[str, str], ...] = ()
+	advance_errors: tuple[str, ...] = ()
+	allowance_reason: str = 'Discount'
 
 	@property
 	def is_credit_note(self) -> bool:
@@ -185,6 +189,10 @@ def build_model(si, settings) -> UAEInvoice:
 	ref = si.get('return_against') or ''
 	ref_date = frappe.db.get_value('Sales Invoice', ref, 'posting_date') if ref else None
 	posting_date = _as_date(si.get('posting_date'))
+	advance_references, advance_errors = _advances(si, lines)
+	advance_note = (
+		'Advance invoice ' + ', '.join(ref for ref, _ in advance_references) + ' adjusted' if advance_references else ''
+	)
 
 	return UAEInvoice(
 		id=si.get('name') or '',
@@ -205,7 +213,7 @@ def build_model(si, settings) -> UAEInvoice:
 		billing_reference_date=str(ref_date or ''),
 		# 'DL8.61.1.A - Supply cancelled' -> 'DL8.61.1.A'
 		credit_note_reason_code=(si.get('uae_credit_note_reason_code') or '').split(' - ')[0].strip(),
-		note=si.get('remarks') or '',
+		note='\n'.join(text for text in (si.get('remarks'), advance_note) if text),
 		payment_means_code=_payment_means(si),
 		seller=_seller(si, settings),
 		buyer=_buyer(si),
@@ -222,7 +230,60 @@ def build_model(si, settings) -> UAEInvoice:
 		delivery=_address(si.get('shipping_address_name') or si.get('customer_address'))
 		if cint(si.get('uae_transaction_export'))
 		else None,
+		advance_references=advance_references,
+		advance_errors=advance_errors,
+		allowance_reason='Advance payment adjustment ' + ', '.join(ref for ref, _ in advance_references)
+		if advance_references
+		else 'Discount',
 	)
+
+
+# an advance invoice is deductible once the FTA has it, or it is on its way
+E_INVOICED = ('Submitted', 'Accepted', 'Accepted with warnings')
+
+
+def _advances(si, lines) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
+	"""The advance invoices a final invoice deducts and what is wrong with them. The advance had
+	its own tax invoice when it was received; the final invoice covers only the balance
+	(UAE Electronic Invoicing Guidelines V1.1, Appendix 5, 17.1)."""
+	rows = si.get('uae_advance_deductions') or []
+	if not rows:
+		return (), ()
+	errors = []
+	if cint(si.get('is_return')):
+		errors.append('UAE-ADVANCE: a credit note cannot deduct an advance')
+	if len({(ln.vat_category, ln.vat_rate) for ln in lines}) > 1:
+		errors.append('UAE-ADVANCE: an invoice that deducts an advance must have a single VAT category and rate')
+	references = []
+	deducted: dict[str, float] = {}
+	for row in rows:
+		deducted[row.get('advance_invoice')] = deducted.get(row.get('advance_invoice'), 0) + flt(row.get('amount'))
+	for name, amount in deducted.items():
+		advance = frappe.db.get_value(
+			'Sales Invoice',
+			name,
+			['docstatus', 'is_return', 'customer', 'company', 'net_total', 'posting_date', 'uae_status'],
+			as_dict=True,
+		)
+		if not advance or advance.docstatus != 1 or advance.is_return:
+			errors.append(f'UAE-ADVANCE: {name} is not a submitted tax invoice')
+			continue
+		if (advance.customer, advance.company) != (si.get('customer'), si.get('company')):
+			errors.append(f'UAE-ADVANCE: {name} is an invoice of another customer or company')
+		if advance.uae_status not in E_INVOICED:
+			errors.append(f'UAE-ADVANCE: {name} has not been e-invoiced ({advance.uae_status or "no status"})')
+		elsewhere = frappe.db.sql(
+			"""select coalesce(sum(d.amount), 0) from `tabUAE Advance Deduction` d
+			join `tabSales Invoice` s on s.name = d.parent
+			where d.parenttype = 'Sales Invoice' and d.advance_invoice = %s and s.docstatus = 1 and s.name != %s""",
+			(name, si.get('name') or ''),
+		)[0][0]
+		if amount <= 0 or flt(elsewhere) + amount > flt(advance.net_total) + 0.001:
+			errors.append(
+				f'UAE-ADVANCE: {name} has {flt(advance.net_total) - flt(elsewhere):.2f} left to deduct, not {amount:.2f}'
+			)
+		references.append((name, str(advance.posting_date)))
+	return tuple(references), tuple(errors)
 
 
 def _as_date(value):
@@ -435,7 +496,7 @@ def _buyer(si) -> Party:
 
 
 def validate_model(m: UAEInvoice) -> list[str]:
-	errors: list[str] = []
+	errors: list[str] = list(m.advance_errors)
 
 	def rule(rule_id: str, message: str):
 		errors.append(f'{rule_id}: {message}')

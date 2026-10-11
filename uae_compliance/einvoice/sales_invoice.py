@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from uae_compliance import logger
 from uae_compliance.einvoice.output_model import build_model, validate_model
@@ -33,6 +33,16 @@ from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.u
 PROTECTED_STATUSES = ('Submitted', 'Accepted', 'Accepted with warnings')
 
 
+def before_validate(doc, method=None):
+	"""Advances already invoiced come off as the additional discount, so the final invoice
+	carries VAT only on the balance (UAE Electronic Invoicing Guidelines V1.1, Appendix 5)."""
+	rows = doc.get('uae_advance_deductions') or []
+	if rows and not cint(doc.get('is_return')):
+		doc.apply_discount_on = 'Net Total'
+		doc.discount_amount = sum(flt(row.amount) for row in rows)
+		doc.additional_discount_percentage = 0
+
+
 def validate(doc, method=None):
 	# Enforce only at submit time so incomplete drafts can still be saved.
 	if doc.docstatus != 1 or doc.flags.ignore_uae_validation or cint(doc.get('is_consolidated')):
@@ -43,7 +53,10 @@ def validate(doc, method=None):
 	errors = validate_model(build_model(doc, settings))
 	if errors:
 		items = ''.join(f'<li>{frappe.utils.escape_html(e)}</li>' for e in errors)
-		fthrow(_('This invoice does not satisfy the UAE e-invoicing rules:') + f'<ul>{items}</ul>', title=_('UAE E-Invoicing'))
+		fthrow(
+			_('This invoice does not satisfy the UAE e-invoicing rules:') + f'<ul>{items}</ul>',
+			title=_('UAE E-Invoicing'),
+		)
 
 
 def on_submit(doc, method=None):
@@ -97,8 +110,8 @@ def before_cancel(doc, method=None):
 	siaf = get_latest_siaf(doc.name)
 	if siaf and siaf.integration_status in PROTECTED_STATUSES:
 		fthrow(
-			_('This invoice was already transmitted for UAE e-invoicing (status: {0}) and cannot be cancelled. Issue a credit note instead.').format(
-				_(siaf.integration_status)
-			),
+			_(
+				'This invoice was already transmitted for UAE e-invoicing (status: {0}) and cannot be cancelled. Issue a credit note instead.'
+			).format(_(siaf.integration_status)),
 			title=_('UAE E-Invoicing'),
 		)

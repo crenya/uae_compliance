@@ -28,6 +28,10 @@ from uae_compliance.einvoice.providers import AuthError, get_adapter
 from uae_compliance.throw import fthrow
 
 INCOMING = 'UAE Incoming E-Invoice'
+# Fynamics lists a self-billed document addressed to us, i.e. one we issued as the buyer, with
+# this type (live 2026-10-11; PURCHASE otherwise)
+SELF_BILLING = 'SELF_BILLING'
+SIAF = 'UAE Sales Invoice Additional Fields'
 # PINT AE ibr-cl-01: 380/480 tax and out-of-scope invoices, 381/81 their credit notes
 INVOICES = ('380', '480')
 CREDIT_NOTES = ('381', '81')
@@ -119,6 +123,9 @@ def store_incoming(settings, adapter, row):
 		incoming.insert(ignore_permissions=True)
 	except frappe.DuplicateEntryError:
 		return None
+	if row.get('einvoice_type') == SELF_BILLING:
+		_self_billed(incoming)
+		return incoming
 	try:
 		draft_purchase_invoice(incoming, settings, document)
 	except Exception as e:
@@ -126,6 +133,27 @@ def store_incoming(settings, adapter, row):
 		incoming.db_set({'status': 'Error', 'review_notes': str(e)})
 		_alert(incoming, _('could not be drafted'))
 	return incoming
+
+
+def _self_billed(incoming):
+	"""A self-billed document addressed to us is one we issued for the supplier: link it to that
+	Purchase Invoice instead of drafting another one."""
+	purchase_invoice = frappe.db.get_value(
+		SIAF, {'document_id': incoming.document_id, 'invoice_doctype': 'Purchase Invoice'}, 'sales_invoice'
+	)
+	if purchase_invoice:
+		incoming.db_set(
+			{
+				'purchase_invoice': purchase_invoice,
+				'supplier': frappe.db.get_value('Purchase Invoice', purchase_invoice, 'supplier'),
+				'status': 'Processed',
+				'review_notes': _('Self-billed by us for the supplier as {0}').format(purchase_invoice),
+			}
+		)
+		return
+	_needs_review(
+		incoming, [_('A self-billed e-invoice addressed to us that was not issued from this system: check it')]
+	)
 
 
 def match_supplier(party):

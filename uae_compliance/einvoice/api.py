@@ -44,8 +44,10 @@ def fix_rejection(siaf_name: str) -> str:
 	if not siaf.is_latest:
 		fthrow(_('Only the latest e-invoice record of an invoice can be fixed.'))
 	if siaf.integration_status not in ('Rejected', 'Failed'):
-		fthrow(_('Only Rejected or Failed records can be fixed (current status: {0}).').format(_(siaf.integration_status)))
-	invoice = frappe.get_doc('Sales Invoice', siaf.sales_invoice)
+		fthrow(
+			_('Only Rejected or Failed records can be fixed (current status: {0}).').format(_(siaf.integration_status))
+		)
+	invoice = frappe.get_doc(siaf.invoice_doctype or 'Sales Invoice', siaf.sales_invoice)
 	new = create_siaf(invoice)
 	invoice.db_set({'uae_record': new.name, 'uae_status': new.integration_status}, update_modified=False)
 	return new.name

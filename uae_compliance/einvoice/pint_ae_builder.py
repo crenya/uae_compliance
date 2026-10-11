@@ -18,7 +18,9 @@ from lxml import etree
 from uae_compliance.einvoice.output_model import UAEInvoice, q2
 
 CUSTOMIZATION_ID = 'urn:peppol:pint:billing-1@ae-1'
+SELF_BILLING_CUSTOMIZATION_ID = 'urn:peppol:pint:selfbilling-1@ae-1'
 PROFILE_ID = 'urn:peppol:bis:billing'
+SELF_BILLING_PROFILE_ID = 'urn:peppol:bis:selfbilling'
 ENDPOINT_SCHEME = '0235'
 TAX_SCHEME = 'VAT'
 LOCAL_CURRENCY = 'AED'
@@ -69,8 +71,9 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	)
 	cur = model.currency
 
-	_cbc(root, 'CustomizationID', CUSTOMIZATION_ID)
-	_cbc(root, 'ProfileID', PROFILE_ID)
+	# self-billing has its own specification and process (PINT AE-SB, aligned-ibrp-001/002-ae)
+	_cbc(root, 'CustomizationID', SELF_BILLING_CUSTOMIZATION_ID if model.self_billed else CUSTOMIZATION_ID)
+	_cbc(root, 'ProfileID', SELF_BILLING_PROFILE_ID if model.self_billed else PROFILE_ID)
 	_cbc(root, 'ProfileExecutionID', model.profile_execution_id)
 	_cbc(root, 'ID', model.id)
 	if model.uuid:

@@ -22,6 +22,7 @@ Only **B2B and B2G** are in scope. B2C sales are not e-invoiced, and no QR code 
 - Credit notes (381 / 81) against an ERPNext invoice, with the FTA reason code (Article 61(1) cases A–E, or VD for a volume discount).
 - Transaction-type flags (free zone, deemed supply, profit margin, summary, continuous supply, disclosed agent, e-commerce, export).
 - **FTA-only documents** (PINT AE predefined participants): a deemed supply is reported with `0235:9900000097`, a buyer not subject to UAE e-invoicing with `0235:9900000098`, and an export to a buyer not on Peppol with `0235:9900000099` and the deliver-to address. These documents go to the FTA only, not to a buyer.
+- **Self-billing**: a supplier's tax invoices issued by us under a self-billing agreement, as 389 / 261, from the Purchase Invoice.
 - **Foreign currency**: an invoice in another currency also states its VAT, its total with VAT and each line in AED, at the invoice's exchange rate.
 - Standard, zero-rated, exempt, out-of-scope and reverse-charge lines, with their reason and nature codes.
 - Submit gate: an invoice that would fail PINT AE validation cannot be submitted, and the message names the rule (e.g. *IBR-143-AE*).
@@ -158,7 +159,24 @@ UAE Electronic Invoicing Guidelines V1.1, Appendix 5: a tax invoice is issued wh
 
 Do not take advances as a Payment Entry with *Advance Taxes and Charges*. ERPNext does not reverse that VAT on the final invoice, so the VAT would be counted twice.
 
-### 9. Check before go-live
+### 9. Self-billing
+
+MoF E-Invoicing Guidelines 10.3: under an agreement with a VAT-registered supplier, the buyer issues the supplier's tax invoices. The specification is PINT AE-SB (`selfbilling-1@ae-1`); it has the same rules as billing, with types 389 (self-billed tax invoice) and 261 (self-billed tax credit note).
+
+1. On the **Supplier**:
+   - tick **Self-Billing Agreement**;
+   - fill in the TRN, Peppol ID if different, and Legal Registration Type / Number / Authority;
+   - add an address with its emirate;
+   - add a **Bank Account** with the IBAN. The supplier is the payee (IBR-192-AE).
+2. Submit the **Purchase Invoice** as usual. It is e-invoiced by us: the supplier is the seller and our company the buyer.
+   - It goes through the same gate, record (*UAE Sales Invoice Additional Fields*, Invoice Type *Purchase Invoice*), sending and status flow as a Sales Invoice.
+   - The Purchase Invoice shows the badge *UAE E-Invoice Status (self-billed)*.
+3. A **return** (debit note in ERPNext) becomes a self-billed credit note (261) against the original. Choose the **Credit Note Reason Code**.
+4. Out-of-scope or exempt-only supplies cannot be self-billed: there is no self-billed commercial invoice.
+
+Fynamics lists our own self-billed documents in our inbox as *SELF_BILLING*. They are linked to their Purchase Invoice, not drafted again.
+
+### 10. Check before go-live
 
 - Run the **UAE E-Invoicing Readiness** report. It lists everything that would stop the company's e-invoices:
   - settings, credentials and scheduler;
@@ -208,7 +226,7 @@ The rate limit is 300 requests per minute per IP. Invoices are sent one at a tim
 | Failed / Rejected | Needs a person; the alert says why | fix the data, then **Fix Rejection** on the e-invoice record (creates a new attempt), or reverse with a credit note |
 
 **Incoming statuses**
-- Received → Draft Created or **Needs Review** → **Processed** (the Purchase Invoice is submitted).
+- Received → Draft Created or **Needs Review** → **Processed** (the Purchase Invoice is submitted). The Purchase Invoice shows the badge *Supplier E-Invoice: <status>*.
 - Cancelling or deleting the draft sets the record back to Received, so it can be drafted again.
 - *ASP Status* and *FTA Reporting (C5)* show the supplier e-invoice's own status.
 
@@ -221,7 +239,6 @@ Checked against PINT AE (PDK 1.4.4) and the Fynamics UAE sandbox on 11 October 2
 | Topic | Status |
 |---|---|
 | **Debit notes, prepayment invoices** | Not part of PINT AE (only types 380/480 and 381/81). Advances are handled as below, under *Advances*. |
-| **Self-billing** | Not supported (the separate `selfbilling-1@ae-1` profile). |
 | **B2C, QR code** | Out of scope of the UAE mandate. |
 
 ## Development

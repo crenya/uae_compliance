@@ -183,7 +183,12 @@ class FynamicsAdapter(BaseAdapter):
 		# an empty day is 404 or 200 {"message": "Record not found."}: no data either way
 		rows = _json(response).get('data')
 		return [
-			frappe._dict(document_id=row.get('uuid'), sender_id=row.get('senderId'), receiver_id=row.get('receiverId'))
+			frappe._dict(
+				document_id=row.get('uuid'),
+				sender_id=row.get('senderId'),
+				receiver_id=row.get('receiverId'),
+				einvoice_type=row.get('einvoiceType'),
+			)
 			for row in (rows if isinstance(rows, list) else [])
 			if isinstance(row, dict) and row.get('uuid')
 		], response

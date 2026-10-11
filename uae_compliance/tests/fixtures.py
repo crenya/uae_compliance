@@ -11,6 +11,9 @@ COMPANY = '_Test UAE Co'
 ABBR = '_TUC'
 CUSTOMER = '_Test UAE Customer'
 ITEM = '_Test UAE Service'
+# a second service, for invoices that need lines of two items
+ZERO_ITEM = '_Test UAE Zero Service'
+OTHER_CUSTOMER = '_Test UAE Other Customer'
 SELLER_TRN = '100000000000003'
 BUYER_TRN = '100000000000011'
 ADDRESS = f'{CUSTOMER}-Billing'
@@ -138,6 +141,32 @@ def make_test_masters():
 			'uae_sac_code': '998313',
 		},
 	)
+	ensure(
+		'Item',
+		ZERO_ITEM,
+		{
+			'doctype': 'Item',
+			'item_code': ZERO_ITEM,
+			'item_name': ZERO_ITEM,
+			'item_group': '_Test Item Group',
+			'stock_uom': 'Nos',
+			'is_stock_item': 0,
+			'uae_item_type_code': 'S',
+			'uae_sac_code': '998313',
+		},
+	)
+	with patch('erpnext.selling.doctype.customer.customer.get_loyalty_programs', return_value=[]):
+		ensure(
+			'Customer',
+			OTHER_CUSTOMER,
+			{
+				'doctype': 'Customer',
+				'customer_name': OTHER_CUSTOMER,
+				'customer_group': '_Test Customer Group',
+				'territory': '_Test Territory',
+				'tax_id': BUYER_TRN,
+			},
+		)
 	frappe.db.set_value(
 		'Company',
 		COMPANY,

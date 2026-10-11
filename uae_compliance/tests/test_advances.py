@@ -14,14 +14,21 @@ from lxml import etree
 
 from uae_compliance.einvoice.output_model import build_model, validate_model
 from uae_compliance.einvoice.pint_ae_builder import build_invoice_xml, validate_against_xsd
-from uae_compliance.tests.fixtures import ABBR, ITEM, ensure, get_settings, make_sales_invoice, make_test_masters
+from uae_compliance.tests.fixtures import (
+	ABBR,
+	ITEM,
+	OTHER_CUSTOMER,
+	ZERO_ITEM,
+	get_settings,
+	make_sales_invoice,
+	make_test_masters,
+)
 
 NS = {
 	'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
 	'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
 }
 LINE = {'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
-OTHER_CUSTOMER = '_Test UAE Other Customer'
 
 
 def advance_invoice(rate=1000, status='Accepted'):
@@ -92,15 +99,6 @@ class TestAdvances(FrappeTestCase):
 		draft.db_set('uae_status', 'Accepted')
 		self.assertIn('UAE-ADVANCE', errors(final_invoice((draft.name, 1000))))
 		self.assertIn('UAE-ADVANCE', errors(final_invoice((advance_invoice(status='Rejected').name, 1000))))
-		ensure(
-			'Customer',
-			OTHER_CUSTOMER,
-			dict(
-				frappe.get_doc('Customer', '_Test UAE Customer').as_dict(no_default_fields=True),
-				customer_name=OTHER_CUSTOMER,
-				doctype='Customer',
-			),
-		)
 		other = make_sales_invoice(
 			customer=OTHER_CUSTOMER, customer_address=None, items=[dict(LINE, item_code=ITEM, qty=1, rate=1000)]
 		)
@@ -117,17 +115,7 @@ class TestAdvances(FrappeTestCase):
 	def test_a_final_invoice_with_an_advance_has_one_vat_category(self):
 		"""ERPNext spreads the discount over every line, which would move part of a standard-rated
 		advance onto zero-rated lines; such an invoice is refused."""
-		zero_item = '_Test UAE Zero Service'
-		ensure(
-			'Item',
-			zero_item,
-			dict(
-				frappe.get_doc('Item', ITEM).as_dict(no_default_fields=True),
-				item_code=zero_item,
-				item_name=zero_item,
-				doctype='Item',
-			),
-		)
+		zero_item = ZERO_ITEM
 		advance = advance_invoice()
 		final = make_sales_invoice(
 			submit=False,

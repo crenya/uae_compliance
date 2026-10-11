@@ -1,6 +1,7 @@
 # Copyright (c) 2026, sammish and contributors
 # For license information, please see license.txt
 
+import dataclasses
 from decimal import Decimal
 
 import frappe
@@ -155,6 +156,9 @@ class TestOutputModel(FrappeTestCase):
 		)
 		m = build_model(si, get_settings())
 		self.assertEqual(m.exchange_rate, Decimal('3.672500'))
+		self.assertNotIn('IBR-159-AE', rules(m))
+		# a rate of zero cannot convert to AED (ibr-159-ae)
+		self.assertIn('IBR-159-AE', rules(dataclasses.replace(m, exchange_rate=Decimal('0'))))
 
 	def test_missing_buyer_ids_flagged(self):
 		si = make_sales_invoice(submit=False)

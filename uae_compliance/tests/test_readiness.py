@@ -57,6 +57,9 @@ class TestReadiness(FrappeTestCase):
 		self.change('Customer', CUSTOMER, 'tax_id', '')
 		self.change('Customer', CUSTOMER, 'uae_peppol_id', '')
 		self.assertTrue(self.has(self.problems(CUSTOMER), 'IBR-BUYER-ID'))
+		# a buyer not subject to UAE e-invoicing is reported with 9900000098 and needs neither
+		self.change('Customer', CUSTOMER, 'uae_not_subject_to_einvoicing', 1)
+		self.assertFalse(self.has(self.problems(CUSTOMER), 'IBR-BUYER-ID'))
 
 	def test_item_codes(self):
 		self.change('Item', ITEM, 'uae_sac_code', '')

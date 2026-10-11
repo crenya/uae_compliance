@@ -106,6 +106,8 @@ class InvoiceLine:
 	rcm_nature_code: str
 	# Item standard identifier (IBT-157), the GTIN; required for reverse charge (ibr-174-ae)
 	gtin: str = ''
+	# this line's share of the document discount (ERPNext amount - net_amount), reported as a document allowance
+	discount: Decimal = Decimal('0')
 	# unit price before the item discount (IBT-148); None or not above unit_price means no discount
 	gross_price: Decimal | None = None
 
@@ -212,7 +214,7 @@ def build_model(si, settings) -> UAEInvoice:
 		line_extension_amount=line_extension,
 		tax_exclusive_amount=tax_exclusive,
 		tax_inclusive_amount=tax_inclusive,
-		allowance_total_amount=q2(abs(flt(si.get('discount_amount')))),
+		allowance_total_amount=q2(sum((ln.discount for ln in lines), Decimal('0'))),
 		tax_amount=tax_amount,
 		rounding_amount=rounding,
 		payable_amount=q2(tax_inclusive + rounding),
@@ -253,7 +255,10 @@ def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 	)
 	rate = standard_rate if category == 'S' else Decimal('0')
 	net = q2(abs(flt(item.get('amount'))))
-	tax = q2(net * rate / 100) if category == 'S' else q2(0)
+	# ERPNext spreads a document discount over the lines' net amounts and taxes what is left
+	after_discount = q2(abs(flt(item.get('net_amount')))) if item.get('net_amount') is not None else net
+	discount = max(q2(net - after_discount), q2(0))
+	tax = q2((net - discount) * rate / 100) if category == 'S' else q2(0)
 	codes = (
 		frappe.db.get_value(
 			'Item', item.get('item_code'), ['uae_item_type_code', 'uae_hs_code', 'uae_sac_code'], as_dict=True
@@ -287,6 +292,7 @@ def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 			or ''
 		).strip(),
 		gross_price=gross_price if gross_price > unit_price else None,
+		discount=discount,
 	)
 
 
@@ -299,7 +305,7 @@ def _subtotals(lines) -> tuple[TaxSubtotal, ...]:
 	groups: dict[tuple[str, Decimal], list[Decimal]] = {}
 	for ln in lines:
 		groups.setdefault((ln.vat_category, ln.vat_rate), [Decimal('0'), Decimal('0')])
-		groups[(ln.vat_category, ln.vat_rate)][0] += ln.net_amount
+		groups[(ln.vat_category, ln.vat_rate)][0] += ln.net_amount - ln.discount
 		groups[(ln.vat_category, ln.vat_rate)][1] += ln.tax_amount
 	return tuple(
 		TaxSubtotal(category=cat, rate=rate, taxable_amount=q2(taxable), tax_amount=q2(tax))

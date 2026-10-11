@@ -126,13 +126,19 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		_cbc(rate, 'TargetCurrencyCode', LOCAL_CURRENCY)
 		_cbc(rate, 'CalculationRate', f'{model.exchange_rate:f}')
 
-	if model.allowance_total_amount > 0:
+	# one document allowance per VAT category and rate, so each breakdown is taxed after its
+	# share of the discount (aligned-ibrp-s-08, z-08, e-08, o-08)
+	discounts: dict[tuple[str, Decimal], tuple[Decimal, str]] = {}
+	for ln in model.lines:
+		if ln.discount:
+			amount, reason = discounts.get((ln.vat_category, ln.vat_rate), (Decimal('0'), ln.exemption_reason_code))
+			discounts[(ln.vat_category, ln.vat_rate)] = (amount + ln.discount, reason)
+	for (category, rate), (amount, reason) in sorted(discounts.items()):
 		ac = _cac(root, 'AllowanceCharge')
 		_cbc(ac, 'ChargeIndicator', 'false')
 		_cbc(ac, 'AllowanceChargeReason', 'Discount')
-		_amount(ac, 'Amount', model.allowance_total_amount, cur)
-		first = model.tax_subtotals[0] if model.tax_subtotals else None
-		_tax_category(ac, 'TaxCategory', first.category if first else 'S', first.rate if first else Decimal('5'))
+		_amount(ac, 'Amount', amount, cur)
+		_tax_category(ac, 'TaxCategory', category, rate, reason)
 
 	tax_total = _cac(root, 'TaxTotal')
 	_amount(tax_total, 'TaxAmount', model.tax_amount, cur)

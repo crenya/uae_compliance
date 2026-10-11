@@ -5,7 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from lxml import etree
 
-from uae_compliance.einvoice.output_model import build_model, validate_model
+from uae_compliance.einvoice.output_model import build_model, q2, validate_model
 from uae_compliance.einvoice.pint_ae_builder import (
 	CUSTOMIZATION_ID,
 	PROFILE_ID,
@@ -19,6 +19,7 @@ from uae_compliance.tests.fixtures import (
 	ITEM,
 	PAYEE_IBAN,
 	SELLER_TRN,
+	ensure,
 	get_settings,
 	make_sales_invoice,
 	make_test_masters,
@@ -103,6 +104,57 @@ class TestPintAeBuilder(FrappeTestCase):
 		self.assertEqual(root.findtext('cac:InvoiceLine/cac:Price/cbc:PriceAmount', namespaces=NS), '100.00')
 		# the SAC code of a service is not an item classification: PINT AE takes HS only (ibr-188-ae)
 		self.assertIsNone(root.find('cac:InvoiceLine/cac:Item/cac:CommodityClassification', NS))
+
+	def test_document_discount_lowers_each_vat_category(self):
+		"""An additional discount is a document allowance per VAT category; the breakdown is taxed
+		after it (aligned-ibrp-s-08/z-08), as ERPNext taxes the invoice."""
+		zero_item = '_Test UAE Zero Service'
+		ensure(
+			'Item',
+			zero_item,
+			dict(
+				frappe.get_doc('Item', ITEM).as_dict(no_default_fields=True),
+				item_code=zero_item,
+				item_name=zero_item,
+				doctype='Item',
+			),
+		)
+		line = {'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
+		si = make_sales_invoice(
+			submit=False,
+			items=[
+				dict(line, item_code=ITEM, qty=1, rate=6000),
+				dict(line, item_code=zero_item, qty=1, rate=4000, uae_vat_category='Zero Rated (Z)'),
+			],
+			apply_discount_on='Net Total',
+			discount_amount=1000,
+		)
+		model = build_model(si, get_settings())
+		self.assertEqual(validate_model(model), [])
+		root = etree.fromstring(build_invoice_xml(model).encode())
+		allowances = {
+			ac.findtext('cac:TaxCategory/cbc:ID', namespaces=NS): ac.findtext('cbc:Amount', namespaces=NS)
+			for ac in root.findall('cac:AllowanceCharge', NS)
+		}
+		self.assertEqual(allowances, {'S': '600.00', 'Z': '400.00'})
+		breakdown = {
+			st.findtext('cac:TaxCategory/cbc:ID', namespaces=NS): (
+				st.findtext('cbc:TaxableAmount', namespaces=NS),
+				st.findtext('cbc:TaxAmount', namespaces=NS),
+			)
+			for st in root.findall('cac:TaxTotal/cac:TaxSubtotal', NS)
+		}
+		self.assertEqual(breakdown, {'S': ('5400.00', '270.00'), 'Z': ('3600.00', '0.00')})
+		self.assertEqual(root.findtext('cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount', namespaces=NS), '9000.00')
+		# a standard-rated invoice reports the VAT ERPNext charged after the discount
+		single = make_sales_invoice(
+			submit=False,
+			items=[dict(line, item_code=ITEM, qty=1, rate=10000)],
+			apply_discount_on='Net Total',
+			discount_amount=1000,
+		)
+		model = build_model(single, get_settings())
+		self.assertEqual((model.tax_amount, q2(single.total_taxes_and_charges)), (q2(450), q2(450)))
 
 	def line_category(self, root):
 		return root.find('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory', NS)

@@ -160,10 +160,12 @@ class UAEInvoice:
 	advance_references: tuple[tuple[str, str], ...] = ()
 	advance_errors: tuple[str, ...] = ()
 	allowance_reason: str = 'Discount'
+	self_billed: bool = False
+	self_billing_errors: tuple[str, ...] = ()
 
 	@property
 	def is_credit_note(self) -> bool:
-		return self.invoice_type_code in ('381', '81')
+		return self.invoice_type_code in ('381', '81', SELF_BILLED_CREDIT_NOTE)
 
 
 # --------------------------------------------------------------------------- build
@@ -191,12 +193,16 @@ def build_model(si, settings) -> UAEInvoice:
 	rounding = q2(0)
 	if not cint(si.get('disable_rounded_total')):
 		rounding = q2((-1 if is_return else 1) * flt(si.get('rounding_adjustment')))
-	if is_return:
+	# a Purchase Invoice is e-invoiced by us on the supplier's behalf: self-billing (PINT AE-SB)
+	self_billed = si.get('doctype') == 'Purchase Invoice'
+	if self_billed:
+		type_code = SELF_BILLED_CREDIT_NOTE if is_return else SELF_BILLED_INVOICE
+	elif is_return:
 		type_code = '81' if all_out_of_scope else '381'
 	else:
 		type_code = '480' if all_out_of_scope else '380'
 	ref = si.get('return_against') or ''
-	ref_date = frappe.db.get_value('Sales Invoice', ref, 'posting_date') if ref else None
+	ref_date = frappe.db.get_value(si.get('doctype') or 'Sales Invoice', ref, 'posting_date') if ref else None
 	posting_date = _as_date(si.get('posting_date'))
 	advance_references, advance_errors = _advances(si, lines)
 	advance_note = (
@@ -217,15 +223,15 @@ def build_model(si, settings) -> UAEInvoice:
 		if (si.get('currency') or LOCAL_CURRENCY) == LOCAL_CURRENCY
 		else q6(si.get('conversion_rate')),
 		profile_execution_id=''.join('1' if cint(si.get(f'uae_transaction_{f}')) else '0' for f in TRANSACTION_FLAGS),
-		buyer_reference=si.get('po_no') or si.get('name') or '',
+		buyer_reference=(si.get('name') if self_billed else si.get('po_no')) or si.get('name') or '',
 		billing_reference_id=ref,
 		billing_reference_date=str(ref_date or ''),
 		# 'DL8.61.1.A - Supply cancelled' -> 'DL8.61.1.A'
 		credit_note_reason_code=(si.get('uae_credit_note_reason_code') or '').split(' - ')[0].strip(),
 		note='\n'.join(text for text in (si.get('remarks'), advance_note) if text),
 		payment_means_code=_payment_means(si),
-		seller=_seller(si, settings),
-		buyer=_buyer(si),
+		seller=_supplier_seller(si) if self_billed else _seller(si, settings),
+		buyer=_company_buyer(si, settings) if self_billed else _buyer(si),
 		lines=lines,
 		tax_subtotals=subtotals,
 		line_extension_amount=line_extension,
@@ -235,7 +241,8 @@ def build_model(si, settings) -> UAEInvoice:
 		tax_amount=tax_amount,
 		rounding_amount=rounding,
 		payable_amount=q2(tax_inclusive + rounding),
-		payee_account=(settings.get('payee_account_id') or '').strip(),
+		# the payee is the seller: the supplier's account when we self-bill
+		payee_account=_supplier_iban(si) if self_billed else (settings.get('payee_account_id') or '').strip(),
 		delivery=_address(si.get('shipping_address_name') or si.get('customer_address'))
 		if cint(si.get('uae_transaction_export'))
 		else None,
@@ -244,7 +251,86 @@ def build_model(si, settings) -> UAEInvoice:
 		allowance_reason='Advance payment adjustment ' + ', '.join(ref for ref, _ in advance_references)
 		if advance_references
 		else 'Discount',
+		self_billed=self_billed,
+		self_billing_errors=_self_billing_errors(si, lines) if self_billed else (),
 	)
+
+
+# PINT AE-SB (docs.peppol.eu/poac/ae/pint-ae-sb): the buyer issues the tax invoice for the supplier
+SELF_BILLED_INVOICE = '389'
+SELF_BILLED_CREDIT_NOTE = '261'
+
+
+def _supplier_seller(pi) -> Party:
+	"""The supplier as the seller of a self-billed invoice."""
+	supplier = pi.get('supplier')
+	s = (
+		frappe.db.get_value(
+			'Supplier',
+			supplier,
+			[
+				'supplier_name',
+				'tax_id',
+				'uae_peppol_id',
+				'uae_legal_registration_type',
+				'uae_legal_registration_number',
+				'uae_legal_registration_authority',
+				'supplier_primary_address',
+			],
+			as_dict=True,
+		)
+		or frappe._dict()
+	)
+	trn = (pi.get('tax_id') or s.tax_id or '').strip()
+	return Party(
+		name=pi.get('supplier_name') or s.supplier_name or supplier or '',
+		trn=trn,
+		peppol_id=peppol_endpoint(s.uae_peppol_id, trn),
+		legal_registration_type=s.uae_legal_registration_type or '',
+		legal_registration_number=s.uae_legal_registration_number or '',
+		legal_registration_authority=s.uae_legal_registration_authority or '',
+		address=_address(pi.get('supplier_address') or s.supplier_primary_address),
+	)
+
+
+def _company_buyer(pi, settings) -> Party:
+	"""Our company as the buyer of a self-billed invoice."""
+	from erpnext.setup.doctype.company.company import get_default_company_address
+
+	company = pi.get('company')
+	return Party(
+		name=frappe.db.get_value('Company', company, 'company_name') or company or '',
+		trn=settings.get('trn') or '',
+		peppol_id=peppol_endpoint(settings.get('peppol_participant_id'), settings.get('trn')),
+		legal_registration_type=settings.get('legal_registration_type') or '',
+		legal_registration_number=settings.get('legal_registration_number') or '',
+		legal_registration_authority=settings.get('legal_registration_authority') or '',
+		address=_address(pi.get('billing_address') or get_default_company_address(company)),
+	)
+
+
+def _supplier_iban(pi) -> str:
+	"""The supplier's default bank account IBAN, where we pay the self-billed invoice."""
+	accounts = frappe.get_all(
+		'Bank Account',
+		{'party_type': 'Supplier', 'party': pi.get('supplier'), 'disabled': 0},
+		['iban', 'bank_account_no'],
+		order_by='is_default desc, creation asc',
+	)
+	return next(((a.iban or a.bank_account_no or '').strip() for a in accounts if a.iban or a.bank_account_no), '')
+
+
+def _self_billing_errors(pi, lines) -> tuple[str, ...]:
+	"""MoF E-Invoicing Guidelines 10.3: only under an agreement with a VAT-registered supplier,
+	and never for out-of-scope supplies (no self-billed commercial invoice)."""
+	errors = []
+	if not cint(frappe.db.get_value('Supplier', pi.get('supplier'), 'uae_self_billing')):
+		errors.append(
+			'UAE-SELF-BILLING: the supplier has no self-billing agreement (tick Self-Billing on the Supplier)'
+		)
+	if lines and all(ln.vat_category in ('E', 'O') for ln in lines):
+		errors.append('UAE-SELF-BILLING: out-of-scope or exempt-only supplies cannot be self-billed')
+	return tuple(errors)
 
 
 # an advance invoice is deductible once the FTA has it, or it is on its way
@@ -534,7 +620,7 @@ def _buyer(si) -> Party:
 
 
 def validate_model(m: UAEInvoice) -> list[str]:
-	errors: list[str] = list(m.advance_errors)
+	errors: list[str] = list(m.advance_errors) + list(m.self_billing_errors)
 
 	def rule(rule_id: str, message: str):
 		errors.append(f'{rule_id}: {message}')

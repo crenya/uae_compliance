@@ -6,9 +6,11 @@
  "engine": "InnoDB",
  "field_order": [
   "details_tab",
+  "invoice_doctype",
   "sales_invoice",
   "company",
   "customer",
+  "supplier",
   "column_break_details",
   "integration_status",
   "is_latest",
@@ -48,18 +50,28 @@
    "label": "Details"
   },
   {
+   "default": "Sales Invoice",
+   "fieldname": "invoice_doctype",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Invoice Type",
+   "options": "Sales Invoice\nPurchase Invoice",
+   "read_only": 1,
+   "reqd": 1,
+   "description": "Purchase Invoice: a self-billed e-invoice, issued by us on behalf of the supplier."
+  },
+  {
    "fieldname": "sales_invoice",
-   "fieldtype": "Link",
+   "fieldtype": "Dynamic Link",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Sales Invoice",
-   "options": "Sales Invoice",
+   "label": "Invoice",
+   "options": "invoice_doctype",
    "read_only": 1,
    "reqd": 1,
    "search_index": 1
   },
   {
-   "fetch_from": "sales_invoice.company",
    "fieldname": "company",
    "fieldtype": "Link",
    "in_standard_filter": 1,
@@ -68,13 +80,20 @@
    "read_only": 1
   },
   {
-   "fetch_from": "sales_invoice.customer",
    "fieldname": "customer",
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Customer",
    "options": "Customer",
    "read_only": 1
+  },
+  {
+   "fieldname": "supplier",
+   "fieldtype": "Link",
+   "label": "Supplier",
+   "options": "Supplier",
+   "read_only": 1,
+   "depends_on": "eval:doc.invoice_doctype=='Purchase Invoice'"
   },
   {
    "fieldname": "column_break_details",
@@ -285,7 +304,7 @@
    "link_fieldname": "reference_name"
   }
  ],
- "modified": "2026-08-23 03:18:55.845503",
+ "modified": "2026-10-11 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE Sales Invoice Additional Fields",

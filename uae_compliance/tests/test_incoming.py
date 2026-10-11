@@ -98,7 +98,7 @@ class IncomingCase(FrappeTestCase):
 			frappe.db.set_value('UAE E-Invoicing Settings', self.settings_name, field, value)
 			self.addCleanup(frappe.db.set_value, 'UAE E-Invoicing Settings', self.settings_name, field, old)
 
-	def serve(self, *documents, receiver=SELLER_TRN):
+	def serve(self, *documents, receiver=SELLER_TRN, einvoice_type='PURCHASE'):
 		"""Mock the inbox: auth, today's list (parties by TRN, as live) and each document."""
 		responses.reset()
 		responses.add(
@@ -111,7 +111,12 @@ class IncomingCase(FrappeTestCase):
 			f'{BASE_URL}{RECEIVED_PATH}/{today()}',
 			json={
 				'data': [
-					{'uuid': doc['uuid'], 'senderId': SUPPLIER_TRN, 'receiverId': receiver, 'einvoiceType': 'PURCHASE'}
+					{
+						'uuid': doc['uuid'],
+						'senderId': SUPPLIER_TRN,
+						'receiverId': receiver,
+						'einvoiceType': einvoice_type,
+					}
 					for doc in documents
 				]
 			},
@@ -187,6 +192,27 @@ class TestFetch(IncomingCase):
 		self.fetch()
 		self.assertEqual(frappe.db.count(INCOMING, {'document_id': 'in-0001'}), 1)
 		self.assertEqual(frappe.db.count('Purchase Invoice', {'bill_no': 'NTC-UAE-PROBE-3', 'docstatus': 0}), 1)
+
+	@responses.activate
+	def test_our_own_self_billed_invoice_is_linked_not_drafted(self):
+		"""Fynamics lists a self-billed invoice we issued as the buyer in our inbox as SELF_BILLING
+		(live 2026-10-11): it is linked to its Purchase Invoice, not drafted again."""
+		from uae_compliance.tests.test_self_billing import TestSelfBilling, make_purchase_invoice
+
+		TestSelfBilling.setUpClass()
+		ours = make_purchase_invoice(submit=True, bill_no='SB-INBOX-1').reload()
+		frappe.db.set_value('UAE Sales Invoice Additional Fields', ours.uae_record, 'document_id', 'in-ours')
+		self.serve(
+			received(uuid='in-ours'),
+			received(uuid='in-stray', **{'Invoice.InvoiceNumber': 'SB-X'}),
+			einvoice_type='SELF_BILLING',
+		)
+		self.fetch()
+		incoming = self.incoming('in-ours')
+		self.assertEqual((incoming.status, incoming.purchase_invoice), ('Processed', ours.name))
+		self.assertEqual(frappe.db.count('Purchase Invoice', {'bill_no': 'NTC-UAE-PROBE-3'}), 0)
+		stray = self.incoming('in-stray')
+		self.assertEqual((stray.status, stray.purchase_invoice), ('Needs Review', None))
 
 	@responses.activate
 	def test_documents_for_another_trn_are_skipped(self):

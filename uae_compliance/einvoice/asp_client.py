@@ -33,19 +33,27 @@ FINAL = ('Submitted', 'Accepted', 'Accepted with warnings')
 LOG_LIMIT = 10_000
 
 
+def settings_for(siaf) -> UAEEInvoicingSettings | None:
+	"""The Active settings of the record's company (its invoice may be a Sales or a Purchase Invoice)."""
+	company = siaf.company or frappe.db.get_value(
+		siaf.invoice_doctype or 'Sales Invoice', siaf.sales_invoice, 'company'
+	)
+	return UAEEInvoicingSettings.for_company(company) if company else None
+
+
 def submit_siaf(siaf_name: str) -> bool:
 	"""Submit one SIAF to the configured ASP. Returns True when the ASP accepted the transmission."""
 	siaf = frappe.get_doc(SIAF, siaf_name)
 	if siaf.integration_status not in SUBMITTABLE or siaf.docstatus != 0:
 		return False
-	settings = UAEEInvoicingSettings.for_invoice(siaf.sales_invoice)
+	settings = settings_for(siaf)
 	if not settings:
 		logger.info(f'{siaf.name}: no active UAE E-Invoicing Settings, skipping')
 		return False
 
 	adapter = get_adapter(settings)
 	try:
-		si = frappe.get_doc('Sales Invoice', siaf.sales_invoice)
+		si = frappe.get_doc(siaf.invoice_doctype or 'Sales Invoice', siaf.sales_invoice)
 		model = build_model(si, settings)
 		errors = validate_model(model)
 		if errors:
@@ -84,14 +92,23 @@ def submit_siaf(siaf_name: str) -> bool:
 		return False
 
 	log_exchange(
-		siaf, request_type='Submit Invoice', provider=adapter.name, endpoint=result.url, http_method='POST',
-		status_code=result.status_code, request_payload=payload, response_payload=result.body,
+		siaf,
+		request_type='Submit Invoice',
+		provider=adapter.name,
+		endpoint=result.url,
+		http_method='POST',
+		status_code=result.status_code,
+		request_payload=payload,
+		response_payload=result.body,
 		duration_ms=int((time.monotonic() - started) * 1000),
 	)
 	siaf.db_set({'asp_response': result.body[:LOG_LIMIT], 'last_attempt': now_datetime()})
 	set_status(
-		siaf, result.integration_status, document_id=result.document_id,
-		exchange_status=result.exchange_status, reporting_status=result.reporting_status,
+		siaf,
+		result.integration_status,
+		document_id=result.document_id,
+		exchange_status=result.exchange_status,
+		reporting_status=result.reporting_status,
 	)
 	if result.ok and result.integration_status in FINAL:
 		siaf.db_set({'submitted_on': now_datetime(), 'allow_submit': 1})
@@ -106,7 +123,7 @@ def poll_siaf_status(siaf_name: str) -> str | None:
 	siaf = frappe.get_doc(SIAF, siaf_name)
 	if siaf.integration_status not in POLLABLE or not siaf.document_id:
 		return None
-	settings = UAEEInvoicingSettings.for_invoice(siaf.sales_invoice)
+	settings = settings_for(siaf)
 	if not settings:
 		return None
 	adapter = get_adapter(settings)
@@ -126,14 +143,25 @@ def poll_siaf_status(siaf_name: str) -> str | None:
 	if result is None:
 		return None
 	log_exchange(
-		siaf, request_type='Status Check', provider=adapter.name, endpoint=result.url, http_method='GET',
-		status_code=result.status_code, request_payload='', response_payload=result.body,
+		siaf,
+		request_type='Status Check',
+		provider=adapter.name,
+		endpoint=result.url,
+		http_method='GET',
+		status_code=result.status_code,
+		request_payload='',
+		response_payload=result.body,
 		duration_ms=int((time.monotonic() - started) * 1000),
 	)
 	if not result.integration_status or result.integration_status == siaf.integration_status:
 		return None
 	siaf.db_set('asp_response', result.body[:LOG_LIMIT])
-	set_status(siaf, result.integration_status, exchange_status=result.exchange_status, reporting_status=result.reporting_status)
+	set_status(
+		siaf,
+		result.integration_status,
+		exchange_status=result.exchange_status,
+		reporting_status=result.reporting_status,
+	)
 	return result.integration_status
 
 
@@ -152,14 +180,24 @@ def set_status(siaf, status: str, *, document_id=None, exchange_status=None, rep
 	si_values = {'uae_status': status, 'uae_record': siaf.name}
 	if document_id:
 		si_values['uae_document_id'] = document_id
-	frappe.db.set_value('Sales Invoice', siaf.sales_invoice, si_values, update_modified=False)
+	frappe.db.set_value(siaf.invoice_doctype or 'Sales Invoice', siaf.sales_invoice, si_values, update_modified=False)
 	if status in ALERT_STATUSES and status != previous:
 		alert_record(siaf, status)
 
 
 def log_exchange(
-	siaf, *, request_type: str, provider: str, endpoint: str, http_method: str, status_code, request_payload: str,
-	response_payload: str, duration_ms: int | None = None, error: str | None = None, reference=None,
+	siaf,
+	*,
+	request_type: str,
+	provider: str,
+	endpoint: str,
+	http_method: str,
+	status_code,
+	request_payload: str,
+	response_payload: str,
+	duration_ms: int | None = None,
+	error: str | None = None,
+	reference=None,
 ) -> str:
 	doc = frappe.get_doc(
 		{
@@ -184,11 +222,16 @@ def log_exchange(
 def _log_error(siaf, adapter, request_type: str, exc: Exception, started: float, payload: str = '') -> None:
 	response = getattr(exc, 'response', None)
 	log_exchange(
-		siaf, request_type=request_type, provider=adapter.name,
-		endpoint=getattr(response, 'url', '') or '', http_method='POST' if request_type != 'Status Check' else 'GET',
+		siaf,
+		request_type=request_type,
+		provider=adapter.name,
+		endpoint=getattr(response, 'url', '') or '',
+		http_method='POST' if request_type != 'Status Check' else 'GET',
 		status_code=getattr(response, 'status_code', '') if response is not None else '',
-		request_payload=payload, response_payload=getattr(response, 'text', '') if response is not None else '',
-		duration_ms=int((time.monotonic() - started) * 1000), error=f'{type(exc).__name__}: {exc}',
+		request_payload=payload,
+		response_payload=getattr(response, 'text', '') if response is not None else '',
+		duration_ms=int((time.monotonic() - started) * 1000),
+		error=f'{type(exc).__name__}: {exc}',
 	)
 	logger.error(f'{siaf.name}: {request_type} failed: {type(exc).__name__}: {exc}')
 

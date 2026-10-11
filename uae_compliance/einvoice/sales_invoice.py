@@ -84,7 +84,7 @@ def create_siaf(doc, settings=None) -> UAESalesInvoiceAdditionalFields:
 	record (validation_errors + Error Log) — they never block invoice submission;
 	the sync job rebuilds and retries."""
 	settings = settings or UAEEInvoicingSettings.for_company(doc.company)
-	siaf = UAESalesInvoiceAdditionalFields.create_for_invoice(doc.name)
+	siaf = UAESalesInvoiceAdditionalFields.create_for_invoice(doc.name, doc.doctype)
 	try:
 		model = build_model(doc, settings)
 		siaf.invoice_type_code = model.invoice_type_code

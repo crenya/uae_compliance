@@ -17,7 +17,12 @@ doc_events = {
 		'before_cancel': 'uae_compliance.einvoice.sales_invoice.before_cancel',
 	},
 	'Purchase Invoice': {
-		'on_submit': 'uae_compliance.einvoice.incoming.on_submit_purchase_invoice',
+		'validate': 'uae_compliance.einvoice.self_billing.validate',
+		'before_cancel': 'uae_compliance.einvoice.self_billing.before_cancel',
+		'on_submit': [
+			'uae_compliance.einvoice.incoming.on_submit_purchase_invoice',
+			'uae_compliance.einvoice.self_billing.on_submit',
+		],
 		'on_cancel': 'uae_compliance.einvoice.incoming.release_purchase_invoice',
 		'on_trash': 'uae_compliance.einvoice.incoming.release_purchase_invoice',
 	},

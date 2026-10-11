@@ -42,23 +42,35 @@ class UAESalesInvoiceAdditionalFields(Document):
 		customer: DF.Link | None
 		document_id: DF.Data | None
 		exchange_status: DF.Data | None
-		integration_status: DF.Literal["Ready For Batch", "Submitted", "Accepted", "Accepted with warnings", "Rejected", "Resend", "Failed"]
+		integration_status: DF.Literal[
+			'Ready For Batch', 'Submitted', 'Accepted', 'Accepted with warnings', 'Rejected', 'Resend', 'Failed'
+		]
 		invoice_type_code: DF.Data | None
 		invoice_xml: DF.Code | None
 		is_latest: DF.Check
 		last_attempt: DF.Datetime | None
 		profile_execution_id: DF.Data | None
 		reporting_status: DF.Data | None
-		sales_invoice: DF.Link
+		invoice_doctype: DF.Literal['Sales Invoice', 'Purchase Invoice']
+		sales_invoice: DF.DynamicLink
+		supplier: DF.Link | None
 		submitted_on: DF.Datetime | None
 		uuid: DF.Data | None
 		validation_errors: DF.SmallText | None
 	# end: auto-generated types
 
 	@staticmethod
-	def create_for_invoice(sales_invoice: str) -> UAESalesInvoiceAdditionalFields:
+	def create_for_invoice(
+		sales_invoice: str, invoice_doctype: str = 'Sales Invoice'
+	) -> UAESalesInvoiceAdditionalFields:
+		"""A record for a Sales Invoice, or a Purchase Invoice we self-bill on the supplier's behalf."""
 		doc = frappe.new_doc(SIAF)
+		doc.invoice_doctype = invoice_doctype
 		doc.sales_invoice = sales_invoice
+		party = 'supplier' if invoice_doctype == 'Purchase Invoice' else 'customer'
+		values = frappe.db.get_value(invoice_doctype, sales_invoice, ['company', party], as_dict=True) or {}
+		doc.company = values.get('company')
+		doc.set(party, values.get(party))
 		doc.flags.ignore_permissions = True
 		return doc
 
@@ -79,7 +91,5 @@ class UAESalesInvoiceAdditionalFields(Document):
 
 
 def get_latest_siaf(sales_invoice: str) -> UAESalesInvoiceAdditionalFields | None:
-	name = frappe.db.get_value(
-		SIAF, {'sales_invoice': sales_invoice, 'is_latest': 1, 'docstatus': ['<', 2]}, 'name'
-	)
+	name = frappe.db.get_value(SIAF, {'sales_invoice': sales_invoice, 'is_latest': 1, 'docstatus': ['<', 2]}, 'name')
 	return frappe.get_doc(SIAF, name) if name else None

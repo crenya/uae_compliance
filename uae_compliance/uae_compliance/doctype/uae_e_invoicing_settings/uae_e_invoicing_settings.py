@@ -37,6 +37,7 @@ class UAEEInvoicingSettings(Document):
 		company: DF.Link
 		enabled: DF.Check
 		environment: DF.Literal['Sandbox', 'Production']
+		excise_account: DF.Link | None
 		incoming_enabled: DF.Check
 		incoming_expense_account: DF.Link | None
 		incoming_fetched_upto: DF.Date | None

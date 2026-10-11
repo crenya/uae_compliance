@@ -180,7 +180,13 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		line = _cac(root, 'CreditNoteLine' if credit else 'InvoiceLine')
 		_cbc(line, 'ID', ln.id)
 		_cbc(line, 'CreditedQuantity' if credit else 'InvoicedQuantity', _qty(ln.quantity), unitCode=_unit_code(ln.uom))
-		_amount(line, 'LineExtensionAmount', ln.net_amount, cur)
+		_amount(line, 'LineExtensionAmount', ln.net_amount + ln.excise, cur)
+		if ln.excise:
+			# the excise is a charge on its line (ibr-147-ae); the line's VAT category applies to it
+			excise = _cac(line, 'AllowanceCharge')
+			_cbc(excise, 'ChargeIndicator', 'true')
+			_cbc(excise, 'AllowanceChargeReason', 'Excise Tax')
+			_amount(excise, 'Amount', ln.excise, cur)
 		item = _cac(line, 'Item')
 		if ln.description:
 			_cbc(item, 'Description', ln.description)
@@ -213,7 +219,7 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		_amount(price_allowance, 'BaseAmount', gross, cur)
 		# line amounts in AED (BTAE-10, BTAE-08), required on every line
 		extension = _cac(line, 'ItemPriceExtension')
-		_amount(extension, 'Amount', _in_aed(model, ln.net_amount), LOCAL_CURRENCY)
+		_amount(extension, 'Amount', _in_aed(model, ln.net_amount + ln.excise), LOCAL_CURRENCY)
 		# an exempt line has no VAT line amount (ibr-163-ae)
 		if ln.vat_category != 'E':
 			_amount(_cac(extension, 'TaxTotal'), 'TaxAmount', _in_aed(model, ln.tax_amount), LOCAL_CURRENCY)

@@ -15,6 +15,7 @@
   "legal_registration_number",
   "legal_registration_authority",
   "payee_account_id",
+  "excise_account",
   "section_break_ids",
   "additional_seller_ids",
   "integration_tab",
@@ -109,6 +110,13 @@
    "fieldname": "payee_account_id",
    "fieldtype": "Data",
    "label": "Payee Account (IBAN)"
+  },
+  {
+   "fieldname": "excise_account",
+   "fieldtype": "Link",
+   "label": "Excise Tax Account",
+   "options": "Account",
+   "description": "Tax rows on this account are Excise Tax, not VAT. The excise is reported inside its line (a line charge), and VAT is charged on the price with excise (FDL Art. 34). Put VAT on the previous row total."
   },
   {
    "fieldname": "section_break_ids",
@@ -297,7 +305,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-10 22:00:00.000000",
+ "modified": "2026-10-11 16:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing Settings",

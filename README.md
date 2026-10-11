@@ -140,7 +140,24 @@ Use **Verify Credentials** to test the login. Fynamics tokens are obtained with 
 - **Deemed supply** (a supply without consideration): tick **Deemed Supply** on the Sales Invoice. It is reported to the FTA only.
 - **Foreign currency**: the Sales Invoice's exchange rate converts the AED amounts. It must be set (IBR-159-AE).
 
-### 8. Check before go-live
+### 8. Advances
+
+UAE Electronic Invoicing Guidelines V1.1, Appendix 5: a tax invoice is issued when the advance is received, and the final invoice covers only the balance.
+
+1. **Advance received**: issue an ordinary Sales Invoice for the advance (e.g. 1,000 + VAT 50), and receive the payment against it. It is e-invoiced as a tax invoice (380) like any other.
+2. **Final invoice**: invoice the full supply (e.g. 10,000) and add the advance under **Advance Deductions** (advance invoice and the amount without VAT).
+   - The amount comes off as the additional discount, so ERPNext charges VAT on the balance only (9,000 + VAT 450 = 9,450 due).
+   - The e-invoice reports the advance as an *Advance payment adjustment* allowance, quotes the advance invoice (IBT-025/026) and notes it. No PrepaidAmount is used.
+   - In the books, revenue is 1,000 + 9,000 and VAT 50 + 450, with no VAT counted twice.
+3. Checks before submit:
+   - the advance invoice is submitted, of the same customer and company, and e-invoiced;
+   - it is not deducted beyond its amount;
+   - the final invoice has a single VAT category;
+   - credit notes cannot deduct advances.
+
+Do not take advances as a Payment Entry with *Advance Taxes and Charges*. ERPNext does not reverse that VAT on the final invoice, so the VAT would be counted twice.
+
+### 9. Check before go-live
 
 - Run the **UAE E-Invoicing Readiness** report. It lists everything that would stop the company's e-invoices:
   - settings, credentials and scheduler;
@@ -202,7 +219,7 @@ Checked against PINT AE (PDK 1.4.4) and the Fynamics UAE sandbox on 11 October 2
 
 | Topic | Status |
 |---|---|
-| **Debit notes, prepayment invoices** | Not part of PINT AE (only types 380/480 and 381/81). An advance is deducted on the final invoice (PrepaidAmount). |
+| **Debit notes, prepayment invoices** | Not part of PINT AE (only types 380/480 and 381/81). Advances are handled as below, under *Advances*. |
 | **Self-billing** | Not supported (the separate `selfbilling-1@ae-1` profile). |
 | **B2C, QR code** | Out of scope of the UAE mandate. |
 

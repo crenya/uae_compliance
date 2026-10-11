@@ -11,6 +11,7 @@ doctype_js = {'Sales Invoice': 'public/js/sales_invoice.js', 'Purchase Invoice':
 
 doc_events = {
 	'Sales Invoice': {
+		'before_validate': 'uae_compliance.einvoice.sales_invoice.before_validate',
 		'validate': 'uae_compliance.einvoice.sales_invoice.validate',
 		'on_submit': 'uae_compliance.einvoice.sales_invoice.on_submit',
 		'before_cancel': 'uae_compliance.einvoice.sales_invoice.before_cancel',

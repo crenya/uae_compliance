@@ -97,6 +97,12 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	if credit and model.credit_note_reason_code:
 		# BTAE-03 (ibr-158-ae); XSD: BuyerReference, InvoicePeriod, DiscrepancyResponse, BillingReference
 		_cbc(_cac(root, 'DiscrepancyResponse'), 'ResponseCode', model.credit_note_reason_code)
+	# the advance invoices a final invoice deducts (IBT-025/026, guidelines Appendix 5)
+	if not credit:
+		for advance_id, advance_date in model.advance_references:
+			ref = _cac(_cac(root, 'BillingReference'), 'InvoiceDocumentReference')
+			_cbc(ref, 'ID', advance_id)
+			_cbc(ref, 'IssueDate', advance_date)
 	if credit and model.billing_reference_id:
 		ref = _cac(_cac(root, 'BillingReference'), 'InvoiceDocumentReference')
 		_cbc(ref, 'ID', model.billing_reference_id)
@@ -136,7 +142,7 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 	for (category, rate), (amount, reason) in sorted(discounts.items()):
 		ac = _cac(root, 'AllowanceCharge')
 		_cbc(ac, 'ChargeIndicator', 'false')
-		_cbc(ac, 'AllowanceChargeReason', 'Discount')
+		_cbc(ac, 'AllowanceChargeReason', model.allowance_reason)
 		_amount(ac, 'Amount', amount, cur)
 		_tax_category(ac, 'TaxCategory', category, rate, reason)
 

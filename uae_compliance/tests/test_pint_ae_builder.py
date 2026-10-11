@@ -19,7 +19,7 @@ from uae_compliance.tests.fixtures import (
 	ITEM,
 	PAYEE_IBAN,
 	SELLER_TRN,
-	ensure,
+	ZERO_ITEM,
 	get_settings,
 	make_sales_invoice,
 	make_test_masters,
@@ -108,17 +108,7 @@ class TestPintAeBuilder(FrappeTestCase):
 	def test_document_discount_lowers_each_vat_category(self):
 		"""An additional discount is a document allowance per VAT category; the breakdown is taxed
 		after it (aligned-ibrp-s-08/z-08), as ERPNext taxes the invoice."""
-		zero_item = '_Test UAE Zero Service'
-		ensure(
-			'Item',
-			zero_item,
-			dict(
-				frappe.get_doc('Item', ITEM).as_dict(no_default_fields=True),
-				item_code=zero_item,
-				item_name=zero_item,
-				doctype='Item',
-			),
-		)
+		zero_item = ZERO_ITEM
 		line = {'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
 		si = make_sales_invoice(
 			submit=False,

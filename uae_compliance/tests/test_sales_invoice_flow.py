@@ -52,14 +52,14 @@ class TestSalesInvoiceFlow(FrappeTestCase):
 		si = make_sales_invoice(submit=False, uae_vat_category='Exempt (E)')
 		with self.assertRaises(frappe.ValidationError) as ctx:
 			si.submit()
-		self.assertIn('IBR-EXEMPT-REASON', str(ctx.exception))
+		self.assertIn('IBR-167-AE', str(ctx.exception))
 
 	def test_validate_skipped_when_flagged(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Exempt (E)')
 		si.flags.ignore_uae_validation = True
 		si.submit()
 		siaf = get_latest_siaf(si.name)
-		self.assertIn('IBR-EXEMPT-REASON', siaf.validation_errors)
+		self.assertIn('IBR-167-AE', siaf.validation_errors)
 
 	def test_generation_failure_does_not_block_submit(self):
 		si = make_sales_invoice(submit=False)

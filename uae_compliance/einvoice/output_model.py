@@ -19,6 +19,10 @@ import frappe
 from frappe.utils import cint, flt
 
 VAT_CATEGORIES = ('S', 'Z', 'E', 'O', 'AE')
+# PINT AE Aligned-TaxExemptionCodes (Art. 46: financial services, residential, bare land, local transport)
+EXEMPTION_REASONS = ('DL8.46.1', 'DL8.46.2', 'DL8.46.3', 'DL8.46.4')
+# PINT AE GoodsType: goods under the domestic reverse charge (Art. 48)
+REVERSE_CHARGE_GOODS = ('DL8.48.3.1', 'DL8.48.3.2', 'DL8.48.3.3', 'DL8.48.8.1', 'DL8.48.8.2')
 TRANSACTION_FLAGS = (
 	'free_trade_zone',
 	'deemed_supply',
@@ -100,6 +104,8 @@ class InvoiceLine:
 	sac_code: str
 	exemption_reason_code: str
 	rcm_nature_code: str
+	# Item standard identifier (IBT-157), the GTIN; required for reverse charge (ibr-174-ae)
+	gtin: str = ''
 	# unit price before the item discount (IBT-148); None or not above unit_price means no discount
 	gross_price: Decimal | None = None
 
@@ -163,7 +169,8 @@ def build_model(si, settings) -> UAEInvoice:
 	line_extension = q2(sum((ln.net_amount for ln in lines), Decimal('0')))
 	tax_exclusive = q2(abs(flt(si.get('net_total'))))
 	tax_inclusive = q2(tax_exclusive + tax_amount)
-	all_out_of_scope = bool(lines) and all(ln.vat_category == 'O' for ln in lines)
+	# a 380/381 must not hold only exempt / out-of-scope lines (ibr-151-ae): those are 480/81
+	all_out_of_scope = bool(lines) and all(ln.vat_category in ('E', 'O') for ln in lines)
 	is_return = cint(si.get('is_return'))
 	# signed, like ERPNext's: 210.40 rounded down to 210 is -0.40; a credit note's amounts are negated
 	rounding = q2(0)
@@ -270,12 +277,22 @@ def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 		item_type_code=codes.get('uae_item_type_code') or '',
 		hs_code=codes.get('uae_hs_code') or '',
 		sac_code=codes.get('uae_sac_code') or '',
-		exemption_reason_code=(tpl and tpl.uae_vat_exemption_reason_code)
-		or si.get('uae_vat_exemption_reason_code')
-		or '',
-		rcm_nature_code=(tpl and tpl.uae_rcm_nature_code) or si.get('uae_rcm_nature_code') or '',
+		exemption_reason_code=_code(
+			(tpl and tpl.uae_vat_exemption_reason_code) or si.get('uae_vat_exemption_reason_code')
+		),
+		rcm_nature_code=_code((tpl and tpl.uae_rcm_nature_code) or si.get('uae_rcm_nature_code')),
+		gtin=(
+			item.get('barcode')
+			or frappe.db.get_value('Item Barcode', {'parent': item.get('item_code')}, 'barcode')
+			or ''
+		).strip(),
 		gross_price=gross_price if gross_price > unit_price else None,
 	)
+
+
+def _code(value) -> str:
+	"""A code from a field that may hold 'CODE - description'."""
+	return (value or '').split(' - ', 1)[0].strip()
 
 
 def _subtotals(lines) -> tuple[TaxSubtotal, ...]:
@@ -465,10 +482,21 @@ def validate_model(m: UAEInvoice) -> list[str]:
 			rule('IBR-LINE-QTY', f'Line {ln.id}: quantity must be greater than zero')
 		if ln.vat_category not in VAT_CATEGORIES:
 			rule('IBR-VAT-CAT', f'Line {ln.id}: unknown VAT category {ln.vat_category!r}')
-		if ln.vat_category == 'E' and not ln.exemption_reason_code:
-			rule('IBR-EXEMPT-REASON', f'Line {ln.id}: exempt supplies need a VAT exemption reason code')
-		if ln.vat_category == 'AE' and not ln.rcm_nature_code:
-			rule('IBR-RCM-NATURE', f'Line {ln.id}: reverse charge supplies need a nature code')
+		if ln.vat_category == 'E' and ln.exemption_reason_code not in EXEMPTION_REASONS:
+			rule(
+				'IBR-167-AE',
+				f'Line {ln.id}: exempt supplies need a VAT exemption reason code ({", ".join(EXEMPTION_REASONS)})',
+			)
+		if ln.vat_category == 'AE':
+			if not ln.rcm_nature_code:
+				rule('IBR-166-AE', f'Line {ln.id}: reverse charge supplies need the type of goods (nature code)')
+			elif ln.rcm_nature_code not in REVERSE_CHARGE_GOODS:
+				rule(
+					'IBR-006-AE',
+					f'Line {ln.id}: reverse charge goods type must be one of {", ".join(REVERSE_CHARGE_GOODS)}',
+				)
+			if not ln.gtin:
+				rule('IBR-174-AE', f'Line {ln.id}: reverse charge goods need a GTIN (Item barcode)')
 		if ln.item_type_code == 'G' and not ln.hs_code:
 			rule('IBR-ITEM-TYPE', f'Line {ln.id}: goods need an HS code on the Item')
 		elif ln.item_type_code == 'S' and not ln.sac_code:

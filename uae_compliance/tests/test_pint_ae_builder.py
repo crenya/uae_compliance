@@ -24,6 +24,7 @@ from uae_compliance.tests.fixtures import (
 	make_test_masters,
 )
 
+GTIN = '4006381333931'
 NS = {
 	'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
 	'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
@@ -103,8 +104,55 @@ class TestPintAeBuilder(FrappeTestCase):
 		# the SAC code of a service is not an item classification: PINT AE takes HS only (ibr-188-ae)
 		self.assertIsNone(root.find('cac:InvoiceLine/cac:Item/cac:CommodityClassification', NS))
 
+	def line_category(self, root):
+		return root.find('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory', NS)
+
+	def test_exempt_line_has_its_reason_and_no_rate(self):
+		"""Exempt: reason code on the line (ibr-167-ae), no rate on the line or breakdown
+		(aligned-ibrp-e-05, ibr-121-ae), no AED VAT line amount (ibr-163-ae)."""
+		xml = self.xml(uae_vat_category='Exempt (E)', uae_vat_exemption_reason_code='DL8.46.2', taxes=[])
+		self.assertEqual(validate_against_xsd(xml), [])
+		root = etree.fromstring(xml.encode())
+		self.assertEqual(root.findtext('cbc:InvoiceTypeCode', namespaces=NS), '480')
+		line = self.line_category(root)
+		self.assertEqual(
+			(line.findtext('cbc:ID', namespaces=NS), line.findtext('cbc:TaxExemptionReasonCode', namespaces=NS)),
+			('E', 'DL8.46.2'),
+		)
+		self.assertIsNone(line.find('cbc:Percent', NS))
+		self.assertIsNone(root.find('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent', NS))
+		ext = root.find('cac:InvoiceLine/cac:ItemPriceExtension', NS)
+		self.assertEqual(ext.findtext('cbc:Amount', namespaces=NS), '200.00')
+		self.assertIsNone(ext.find('cac:TaxTotal', NS))
+
+	def test_out_of_scope_line_has_no_rate(self):
+		"""Not subject to VAT: no rate on the line (aligned-ibrp-o-05) or breakdown (aligned-ibrp-o-11-ae)."""
+		root = self.root(uae_vat_category='Out of Scope (O)', taxes=[])
+		self.assertIsNone(self.line_category(root).find('cbc:Percent', NS))
+		self.assertIsNone(root.find('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent', NS))
+		# a zero-rated line keeps its 0 rate (aligned-ibrp-z-05) and a zero VAT line amount (ibr-165-ae)
+		zero = self.root(uae_vat_category='Zero Rated (Z)', taxes=[])
+		self.assertEqual(self.line_category(zero).findtext('cbc:Percent', namespaces=NS), '0')
+		self.assertEqual(
+			zero.findtext('cac:InvoiceLine/cac:ItemPriceExtension/cac:TaxTotal/cbc:TaxAmount', namespaces=NS), '0.00'
+		)
+
+	def test_reverse_charge_line_has_goods_type_and_gtin(self):
+		"""Reverse charge: goods type as NatureCode (BTAE-09, ibr-166-ae) and the GTIN with scheme
+		0160 (ibr-174-ae)."""
+		si = make_sales_invoice(
+			submit=False, uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='DL8.48.8.2', taxes=[]
+		)
+		si.items[0].barcode = GTIN
+		xml = build_invoice_xml(build_model(si, get_settings()))
+		self.assertEqual(validate_against_xsd(xml), [])
+		item = etree.fromstring(xml.encode()).find('cac:InvoiceLine/cac:Item', NS)
+		gtin = item.find('cac:StandardItemIdentification/cbc:ID', NS)
+		self.assertEqual((gtin.text, gtin.get('schemeID')), (GTIN, '0160'))
+		self.assertEqual(item.findtext('cac:CommodityClassification/cbc:NatureCode', namespaces=NS), 'DL8.48.8.2')
+
 	def test_reverse_charge_zero_tax(self):
-		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
+		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='DL8.48.8.2')
 		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cbc:TaxAmount', namespaces=NS), '0.00')
 		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID', namespaces=NS), 'AE')
 		self.assertEqual(

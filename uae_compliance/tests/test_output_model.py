@@ -20,6 +20,7 @@ from uae_compliance.tests.fixtures import (
 	make_test_masters,
 )
 
+GTIN = '4006381333931'
 RETURN_ITEMS = [
 	{'item_code': ITEM, 'qty': -1, 'rate': 100, 'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
 ]
@@ -95,7 +96,8 @@ class TestOutputModel(FrappeTestCase):
 				self.assertEqual(m.payable_amount, q2(abs(si.rounded_total)), (rate, qty))
 
 	def test_reverse_charge_forces_zero_tax(self):
-		si = make_sales_invoice(submit=False, uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
+		si = make_sales_invoice(submit=False, uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='DL8.48.8.2')
+		si.items[0].barcode = GTIN
 		m = build_model(si, get_settings())
 		self.assertEqual(m.lines[0].vat_category, 'AE')
 		self.assertEqual(m.tax_amount, Decimal('0.00'))
@@ -104,7 +106,7 @@ class TestOutputModel(FrappeTestCase):
 
 	def test_reverse_charge_needs_nature_code(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Reverse Charge (AE)')
-		self.assertIn('IBR-RCM-NATURE', rules(build_model(si, get_settings())))
+		self.assertIn('IBR-166-AE', rules(build_model(si, get_settings())))
 
 	def test_line_category_overrides_header(self):
 		items = [dict(RETURN_ITEMS[0], qty=1, uae_vat_category='Zero Rated (Z)')]
@@ -128,7 +130,34 @@ class TestOutputModel(FrappeTestCase):
 
 	def test_exempt_needs_reason(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Exempt (E)')
-		self.assertIn('IBR-EXEMPT-REASON', rules(build_model(si, get_settings())))
+		self.assertIn('IBR-167-AE', rules(build_model(si, get_settings())))
+		# only the PINT AE exemption codes (Aligned-TaxExemptionCodes DL8.46.1-4)
+		si = make_sales_invoice(submit=False, uae_vat_category='Exempt (E)', uae_vat_exemption_reason_code='VATEX-AE-1')
+		self.assertIn('IBR-167-AE', rules(build_model(si, get_settings())))
+		si = make_sales_invoice(submit=False, uae_vat_category='Exempt (E)', uae_vat_exemption_reason_code='DL8.46.2')
+		self.assertNotIn('IBR-167-AE', rules(build_model(si, get_settings())))
+		# a value typed as 'CODE - description' reports the code
+		si.uae_vat_exemption_reason_code = 'DL8.46.2 - Residential units'
+		self.assertEqual(build_model(si, get_settings()).lines[0].exemption_reason_code, 'DL8.46.2')
+
+	def test_exempt_only_invoice_is_a_commercial_invoice(self):
+		"""A 380 must not hold only exempt / out-of-scope lines (ibr-151-ae): such an invoice is 480."""
+		si = make_sales_invoice(submit=False, uae_vat_category='Exempt (E)', uae_vat_exemption_reason_code='DL8.46.2')
+		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '480')
+		si = make_sales_invoice(submit=False, uae_vat_category='Zero Rated (Z)')
+		self.assertEqual(build_model(si, get_settings()).invoice_type_code, '380')
+
+	def test_reverse_charge_needs_goods_type_gtin_and_buyer_trn(self):
+		"""Reverse charge (Art. 48): goods type from the RCM list (ibr-006/166-ae), a GTIN (ibr-174-ae)."""
+		si = make_sales_invoice(submit=False, uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
+		found = rules(build_model(si, get_settings()))
+		self.assertIn('IBR-006-AE', found)
+		self.assertIn('IBR-174-AE', found)
+		si.uae_rcm_nature_code = 'DL8.48.1.1'
+		self.assertIn('IBR-006-AE', rules(build_model(si, get_settings())))
+		si.uae_rcm_nature_code = 'DL8.48.8.1'
+		si.items[0].barcode = GTIN
+		self.assertEqual(validate_model(build_model(si, get_settings())), [])
 
 	def test_out_of_scope_type_codes(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Out of Scope (O)')

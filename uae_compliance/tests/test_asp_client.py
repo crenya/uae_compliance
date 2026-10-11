@@ -41,8 +41,16 @@ class StubAdapter:
 
 
 def submitted(document_id='DOC-1', status='Submitted', code=200):
-	return SubmitResult(ok=code < 300, status_code=code, document_id=document_id, body=f'{{"data": {{"id": "{document_id}"}}}}',
-		url='https://flick.test/v1/x/documents', integration_status=status, exchange_status='received', reporting_status='pending')
+	return SubmitResult(
+		ok=code < 300,
+		status_code=code,
+		document_id=document_id,
+		body=f'{{"data": {{"id": "{document_id}"}}}}',
+		url='https://flick.test/v1/x/documents',
+		integration_status=status,
+		exchange_status='received',
+		reporting_status='pending',
+	)
 
 
 class TestAspClient(FrappeTestCase):
@@ -58,7 +66,12 @@ class TestAspClient(FrappeTestCase):
 		return doc
 
 	def logs(self, siaf):
-		return frappe.get_all('UAE Integration Log', {'reference_name': siaf.name}, ['request_type', 'status_code', 'request_payload', 'response_payload', 'error'], order_by='creation')
+		return frappe.get_all(
+			'UAE Integration Log',
+			{'reference_name': siaf.name},
+			['request_type', 'status_code', 'request_payload', 'response_payload', 'error'],
+			order_by='creation',
+		)
 
 	def run_submit(self, siaf, adapter):
 		with patch.object(asp_client, 'get_adapter', return_value=adapter):
@@ -77,7 +90,9 @@ class TestAspClient(FrappeTestCase):
 		self.assertIn('urn:peppol:pint:billing-1@ae-1', siaf.invoice_xml)
 		self.assertIn('document_identifier', siaf.asp_payload)
 		self.assertEqual((siaf.exchange_status, siaf.reporting_status), ('received', 'pending'))
-		si = frappe.db.get_value('Sales Invoice', siaf.sales_invoice, ['uae_status', 'uae_document_id', 'uae_record'], as_dict=True)
+		si = frappe.db.get_value(
+			'Sales Invoice', siaf.sales_invoice, ['uae_status', 'uae_document_id', 'uae_record'], as_dict=True
+		)
 		self.assertEqual((si.uae_status, si.uae_document_id, si.uae_record), ('Submitted', 'DOC-1', siaf.name))
 		logs = self.logs(siaf)
 		self.assertEqual([log.request_type for log in logs], ['Submit Invoice'])
@@ -113,7 +128,7 @@ class TestAspClient(FrappeTestCase):
 		adapter = StubAdapter(submit_result=submitted())
 		self.assertFalse(self.run_submit(siaf, adapter))
 		self.assertEqual(siaf.integration_status, 'Failed')
-		self.assertIn('IBR-EXEMPT-REASON', siaf.validation_errors)
+		self.assertIn('IBR-167-AE', siaf.validation_errors)
 		self.assertEqual(adapter.calls, [])
 
 	def test_non_submittable_skipped(self):
@@ -132,7 +147,14 @@ class TestAspClient(FrappeTestCase):
 	def test_poll_updates_status(self):
 		siaf = self.siaf()
 		self.run_submit(siaf, StubAdapter(submit_result=submitted()))
-		result = StatusResult(integration_status='Accepted', exchange_status='delivered', reporting_status='reported', body='{}', url='u', status_code=200)
+		result = StatusResult(
+			integration_status='Accepted',
+			exchange_status='delivered',
+			reporting_status='reported',
+			body='{}',
+			url='u',
+			status_code=200,
+		)
 		with patch.object(asp_client, 'get_adapter', return_value=StubAdapter(status_result=result)):
 			self.assertEqual(asp_client.poll_siaf_status(siaf.name), 'Accepted')
 		siaf.reload()
@@ -143,6 +165,13 @@ class TestAspClient(FrappeTestCase):
 	def test_poll_unchanged_returns_none(self):
 		siaf = self.siaf()
 		self.run_submit(siaf, StubAdapter(submit_result=submitted()))
-		result = StatusResult(integration_status='Submitted', exchange_status='', reporting_status='pending', body='{}', url='u', status_code=200)
+		result = StatusResult(
+			integration_status='Submitted',
+			exchange_status='',
+			reporting_status='pending',
+			body='{}',
+			url='u',
+			status_code=200,
+		)
 		with patch.object(asp_client, 'get_adapter', return_value=StubAdapter(status_result=result)):
 			self.assertIsNone(asp_client.poll_siaf_status(siaf.name))

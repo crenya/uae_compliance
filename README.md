@@ -123,8 +123,8 @@ Use **Verify Credentials** to test the login. Fynamics tokens are obtained with 
 ### 6. Taxes
 
 - Set **VAT Category** on the Item Tax Template: Standard (S), Zero Rated (Z), Exempt (E), Out of Scope (O) or Reverse Charge (AE). A line or the invoice can override it.
-- Exempt lines need a **VAT Exemption Reason Code**.
-- Reverse-charge lines need a **Reverse Charge Nature Code**.
+- Exempt lines need a **VAT Exemption Reason Code** (IBR-167-AE), one of `DL8.46.1` certain financial services, `DL8.46.2` residential units, `DL8.46.3` bare land, `DL8.46.4` local passenger transport. An invoice with only exempt / out-of-scope lines is sent as a 480 (credit note 81), as IBR-151-AE requires.
+- Reverse-charge lines (domestic goods under Art. 48) need the **Reverse Charge Nature Code**, the goods type: `DL8.48.3.1` crude or refined oil, `DL8.48.3.2` natural gas, `DL8.48.3.3` pure hydrocarbons, `DL8.48.8.1` gold and diamonds, `DL8.48.8.2` electronic devices (IBR-006/166-AE). The item also needs its **GTIN** as a barcode (IBR-174-AE), and the buyer its TRN.
 - **Mode of Payment → Payment Means Code** (UNTDID 4461, e.g. 10 cash, 30 credit transfer, 48 card). Default: 30.
 
 ### 7. Credit notes and exports

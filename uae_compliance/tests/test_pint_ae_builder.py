@@ -5,7 +5,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 from lxml import etree
 
-from uae_compliance.einvoice.output_model import build_model, validate_model
+from uae_compliance.einvoice.output_model import build_model, q2, validate_model
 from uae_compliance.einvoice.pint_ae_builder import (
 	CUSTOMIZATION_ID,
 	PROFILE_ID,
@@ -19,11 +19,13 @@ from uae_compliance.tests.fixtures import (
 	ITEM,
 	PAYEE_IBAN,
 	SELLER_TRN,
+	ensure,
 	get_settings,
 	make_sales_invoice,
 	make_test_masters,
 )
 
+GTIN = '4006381333931'
 NS = {
 	'cbc': 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2',
 	'cac': 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2',
@@ -103,8 +105,106 @@ class TestPintAeBuilder(FrappeTestCase):
 		# the SAC code of a service is not an item classification: PINT AE takes HS only (ibr-188-ae)
 		self.assertIsNone(root.find('cac:InvoiceLine/cac:Item/cac:CommodityClassification', NS))
 
+	def test_document_discount_lowers_each_vat_category(self):
+		"""An additional discount is a document allowance per VAT category; the breakdown is taxed
+		after it (aligned-ibrp-s-08/z-08), as ERPNext taxes the invoice."""
+		zero_item = '_Test UAE Zero Service'
+		ensure(
+			'Item',
+			zero_item,
+			dict(
+				frappe.get_doc('Item', ITEM).as_dict(no_default_fields=True),
+				item_code=zero_item,
+				item_name=zero_item,
+				doctype='Item',
+			),
+		)
+		line = {'income_account': f'Sales - {ABBR}', 'cost_center': f'Main - {ABBR}'}
+		si = make_sales_invoice(
+			submit=False,
+			items=[
+				dict(line, item_code=ITEM, qty=1, rate=6000),
+				dict(line, item_code=zero_item, qty=1, rate=4000, uae_vat_category='Zero Rated (Z)'),
+			],
+			apply_discount_on='Net Total',
+			discount_amount=1000,
+		)
+		model = build_model(si, get_settings())
+		self.assertEqual(validate_model(model), [])
+		root = etree.fromstring(build_invoice_xml(model).encode())
+		allowances = {
+			ac.findtext('cac:TaxCategory/cbc:ID', namespaces=NS): ac.findtext('cbc:Amount', namespaces=NS)
+			for ac in root.findall('cac:AllowanceCharge', NS)
+		}
+		self.assertEqual(allowances, {'S': '600.00', 'Z': '400.00'})
+		breakdown = {
+			st.findtext('cac:TaxCategory/cbc:ID', namespaces=NS): (
+				st.findtext('cbc:TaxableAmount', namespaces=NS),
+				st.findtext('cbc:TaxAmount', namespaces=NS),
+			)
+			for st in root.findall('cac:TaxTotal/cac:TaxSubtotal', NS)
+		}
+		self.assertEqual(breakdown, {'S': ('5400.00', '270.00'), 'Z': ('3600.00', '0.00')})
+		self.assertEqual(root.findtext('cac:LegalMonetaryTotal/cbc:TaxExclusiveAmount', namespaces=NS), '9000.00')
+		# a standard-rated invoice reports the VAT ERPNext charged after the discount
+		single = make_sales_invoice(
+			submit=False,
+			items=[dict(line, item_code=ITEM, qty=1, rate=10000)],
+			apply_discount_on='Net Total',
+			discount_amount=1000,
+		)
+		model = build_model(single, get_settings())
+		self.assertEqual((model.tax_amount, q2(single.total_taxes_and_charges)), (q2(450), q2(450)))
+
+	def line_category(self, root):
+		return root.find('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory', NS)
+
+	def test_exempt_line_has_its_reason_and_no_rate(self):
+		"""Exempt: reason code on the line (ibr-167-ae), no rate on the line or breakdown
+		(aligned-ibrp-e-05, ibr-121-ae), no AED VAT line amount (ibr-163-ae)."""
+		xml = self.xml(uae_vat_category='Exempt (E)', uae_vat_exemption_reason_code='DL8.46.2', taxes=[])
+		self.assertEqual(validate_against_xsd(xml), [])
+		root = etree.fromstring(xml.encode())
+		self.assertEqual(root.findtext('cbc:InvoiceTypeCode', namespaces=NS), '480')
+		line = self.line_category(root)
+		self.assertEqual(
+			(line.findtext('cbc:ID', namespaces=NS), line.findtext('cbc:TaxExemptionReasonCode', namespaces=NS)),
+			('E', 'DL8.46.2'),
+		)
+		self.assertIsNone(line.find('cbc:Percent', NS))
+		self.assertIsNone(root.find('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent', NS))
+		ext = root.find('cac:InvoiceLine/cac:ItemPriceExtension', NS)
+		self.assertEqual(ext.findtext('cbc:Amount', namespaces=NS), '200.00')
+		self.assertIsNone(ext.find('cac:TaxTotal', NS))
+
+	def test_out_of_scope_line_has_no_rate(self):
+		"""Not subject to VAT: no rate on the line (aligned-ibrp-o-05) or breakdown (aligned-ibrp-o-11-ae)."""
+		root = self.root(uae_vat_category='Out of Scope (O)', taxes=[])
+		self.assertIsNone(self.line_category(root).find('cbc:Percent', NS))
+		self.assertIsNone(root.find('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent', NS))
+		# a zero-rated line keeps its 0 rate (aligned-ibrp-z-05) and a zero VAT line amount (ibr-165-ae)
+		zero = self.root(uae_vat_category='Zero Rated (Z)', taxes=[])
+		self.assertEqual(self.line_category(zero).findtext('cbc:Percent', namespaces=NS), '0')
+		self.assertEqual(
+			zero.findtext('cac:InvoiceLine/cac:ItemPriceExtension/cac:TaxTotal/cbc:TaxAmount', namespaces=NS), '0.00'
+		)
+
+	def test_reverse_charge_line_has_goods_type_and_gtin(self):
+		"""Reverse charge: goods type as NatureCode (BTAE-09, ibr-166-ae) and the GTIN with scheme
+		0160 (ibr-174-ae)."""
+		si = make_sales_invoice(
+			submit=False, uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='DL8.48.8.2', taxes=[]
+		)
+		si.items[0].barcode = GTIN
+		xml = build_invoice_xml(build_model(si, get_settings()))
+		self.assertEqual(validate_against_xsd(xml), [])
+		item = etree.fromstring(xml.encode()).find('cac:InvoiceLine/cac:Item', NS)
+		gtin = item.find('cac:StandardItemIdentification/cbc:ID', NS)
+		self.assertEqual((gtin.text, gtin.get('schemeID')), (GTIN, '0160'))
+		self.assertEqual(item.findtext('cac:CommodityClassification/cbc:NatureCode', namespaces=NS), 'DL8.48.8.2')
+
 	def test_reverse_charge_zero_tax(self):
-		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='RC01')
+		root = self.root(uae_vat_category='Reverse Charge (AE)', uae_rcm_nature_code='DL8.48.8.2')
 		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cbc:TaxAmount', namespaces=NS), '0.00')
 		self.assertEqual(root.findtext('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID', namespaces=NS), 'AE')
 		self.assertEqual(

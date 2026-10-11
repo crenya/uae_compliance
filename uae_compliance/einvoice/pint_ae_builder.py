@@ -126,13 +126,19 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		_cbc(rate, 'TargetCurrencyCode', LOCAL_CURRENCY)
 		_cbc(rate, 'CalculationRate', f'{model.exchange_rate:f}')
 
-	if model.allowance_total_amount > 0:
+	# one document allowance per VAT category and rate, so each breakdown is taxed after its
+	# share of the discount (aligned-ibrp-s-08, z-08, e-08, o-08)
+	discounts: dict[tuple[str, Decimal], tuple[Decimal, str]] = {}
+	for ln in model.lines:
+		if ln.discount:
+			amount, reason = discounts.get((ln.vat_category, ln.vat_rate), (Decimal('0'), ln.exemption_reason_code))
+			discounts[(ln.vat_category, ln.vat_rate)] = (amount + ln.discount, reason)
+	for (category, rate), (amount, reason) in sorted(discounts.items()):
 		ac = _cac(root, 'AllowanceCharge')
 		_cbc(ac, 'ChargeIndicator', 'false')
 		_cbc(ac, 'AllowanceChargeReason', 'Discount')
-		_amount(ac, 'Amount', model.allowance_total_amount, cur)
-		first = model.tax_subtotals[0] if model.tax_subtotals else None
-		_tax_category(ac, 'TaxCategory', first.category if first else 'S', first.rate if first else Decimal('5'))
+		_amount(ac, 'Amount', amount, cur)
+		_tax_category(ac, 'TaxCategory', category, rate, reason)
 
 	tax_total = _cac(root, 'TaxTotal')
 	_amount(tax_total, 'TaxAmount', model.tax_amount, cur)
@@ -173,13 +179,22 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		if ln.description:
 			_cbc(item, 'Description', ln.description)
 		_cbc(item, 'Name', ln.name)
+		reverse_charge = ln.vat_category == 'AE'
+		# the GTIN, scheme 0160, required for reverse charge (ibr-174-ae)
+		if reverse_charge and ln.gtin:
+			_cbc(_cac(item, 'StandardItemIdentification'), 'ID', ln.gtin, schemeID='0160')
 		# service accounting code (BTAE-17) with scheme SAC (ibr-189-ae)
 		if ln.sac_code:
 			_cbc(_cac(item, 'AdditionalItemIdentification'), 'ID', ln.sac_code, schemeID='SAC')
-		# PINT AE classifies items by HS code only (ibr-188-ae)
-		if ln.hs_code:
-			_cbc(_cac(item, 'CommodityClassification'), 'ItemClassificationCode', ln.hs_code, listID='HS')
-		_tax_category(item, 'ClassifiedTaxCategory', ln.vat_category, ln.vat_rate)
+		# goods type of a reverse charge (BTAE-09, ibr-166-ae); PINT AE classifies items by HS only (ibr-188-ae)
+		if (reverse_charge and ln.rcm_nature_code) or ln.hs_code:
+			classification = _cac(item, 'CommodityClassification')
+			if reverse_charge and ln.rcm_nature_code:
+				_cbc(classification, 'NatureCode', ln.rcm_nature_code)
+			if ln.hs_code:
+				_cbc(classification, 'ItemClassificationCode', ln.hs_code, listID='HS')
+		# an exempt line names its exemption reason (ibr-167-ae)
+		_tax_category(item, 'ClassifiedTaxCategory', ln.vat_category, ln.vat_rate, ln.exemption_reason_code)
 		# net price per one unit, with the gross price as base amount (ibr-126-ae)
 		# and the item discount as amount: net = gross - discount (aligned-ibrp-004)
 		gross = ln.gross_price if ln.gross_price and ln.gross_price > ln.unit_price else ln.unit_price
@@ -193,7 +208,9 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		# line amounts in AED (BTAE-10, BTAE-08), required on every line
 		extension = _cac(line, 'ItemPriceExtension')
 		_amount(extension, 'Amount', _in_aed(model, ln.net_amount), LOCAL_CURRENCY)
-		_amount(_cac(extension, 'TaxTotal'), 'TaxAmount', _in_aed(model, ln.tax_amount), LOCAL_CURRENCY)
+		# an exempt line has no VAT line amount (ibr-163-ae)
+		if ln.vat_category != 'E':
+			_amount(_cac(extension, 'TaxTotal'), 'TaxAmount', _in_aed(model, ln.tax_amount), LOCAL_CURRENCY)
 
 	return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode()
 
@@ -282,7 +299,9 @@ def _party(parent, tag: str, party):
 def _tax_category(parent, tag: str, code: str, percent: Decimal, exemption_reason_code: str = ''):
 	cat = _cac(parent, tag)
 	_cbc(cat, 'ID', code)
-	_cbc(cat, 'Percent', _percent(percent))
+	# exempt and not-subject carry no rate (aligned-ibrp-e-05/o-05, ibr-121-ae, aligned-ibrp-o-11-ae)
+	if code not in ('E', 'O'):
+		_cbc(cat, 'Percent', _percent(percent))
 	if exemption_reason_code and code in ('E', 'O', 'AE', 'Z'):
 		_cbc(cat, 'TaxExemptionReasonCode', exemption_reason_code)
 	_cbc(_cac(cat, 'TaxScheme'), 'ID', TAX_SCHEME)

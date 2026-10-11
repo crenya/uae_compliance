@@ -11,6 +11,7 @@ PINT AE / UAE MoF mandatory-field requirements and are reported as a list of
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -108,6 +109,8 @@ class InvoiceLine:
 	gtin: str = ''
 	# this line's share of the document discount (ERPNext amount - net_amount), reported as a document allowance
 	discount: Decimal = Decimal('0')
+	# Excise Tax on the line, a line charge inside its net amount: VAT is charged on it (FDL Art. 34)
+	excise: Decimal = Decimal('0')
 	# unit price before the item discount (IBT-148); None or not above unit_price means no discount
 	gross_price: Decimal | None = None
 
@@ -168,12 +171,18 @@ class UAEInvoice:
 
 def build_model(si, settings) -> UAEInvoice:
 	"""si: Sales Invoice document; settings: UAE E-Invoicing Settings document."""
-	standard_rate = _standard_rate(si)
-	lines = tuple(_line(idx, item, si, standard_rate) for idx, item in enumerate(si.get('items') or [], start=1))
+	excise_account = settings.get('excise_account') or ''
+	standard_rate = _standard_rate(si, excise_account)
+	excise = _line_excise(si, excise_account)
+	lines = tuple(
+		_line(idx, item, si, standard_rate, excise.get(idx, q2(0)))
+		for idx, item in enumerate(si.get('items') or [], start=1)
+	)
 	subtotals = _subtotals(lines)
 	tax_amount = q2(sum((s.tax_amount for s in subtotals), Decimal('0')))
-	line_extension = q2(sum((ln.net_amount for ln in lines), Decimal('0')))
-	tax_exclusive = q2(abs(flt(si.get('net_total'))))
+	line_extension = q2(sum((ln.net_amount + ln.excise for ln in lines), Decimal('0')))
+	# the excise is inside the lines, so it is in the amount VAT is charged on
+	tax_exclusive = q2(q2(abs(flt(si.get('net_total')))) + sum((ln.excise for ln in lines), Decimal('0')))
 	tax_inclusive = q2(tax_exclusive + tax_amount)
 	# a 380/381 must not hold only exempt / out-of-scope lines (ibr-151-ae): those are 480/81
 	all_out_of_scope = bool(lines) and all(ln.vat_category in ('E', 'O') for ln in lines)
@@ -292,14 +301,42 @@ def _as_date(value):
 	return value if isinstance(value, date) else frappe.utils.getdate(value)
 
 
-def _standard_rate(si) -> Decimal:
+def _line_excise(si, excise_account: str) -> dict[int, Decimal]:
+	"""Excise Tax per line index, from ERPNext's per-item breakdown of the excise rows; an item on
+	several lines shares its excise in proportion to their net amounts."""
+	if not excise_account:
+		return {}
+	items = list(si.get('items') or [])
+	by_item: dict[str, float] = {}
 	for tax in si.get('taxes') or []:
+		if tax.get('account_head') != excise_account:
+			continue
+		detail = tax.get('item_wise_tax_detail') or '{}'
+		for key, value in (json.loads(detail) if isinstance(detail, str) else detail).items():
+			amount = value[1] if isinstance(value, list | tuple) else (value or {}).get('tax_amount', 0)
+			by_item[key] = by_item.get(key, 0) + flt(amount)
+	excise = {}
+	for idx, item in enumerate(items, start=1):
+		key = item.get('item_code') or item.get('item_name')
+		if key not in by_item:
+			continue
+		same = [row for row in items if (row.get('item_code') or row.get('item_name')) == key]
+		total = sum(abs(flt(row.get('net_amount'))) for row in same) or len(same)
+		share = (abs(flt(item.get('net_amount'))) or 1) / total
+		excise[idx] = q2(abs(by_item[key]) * share)
+	return excise
+
+
+def _standard_rate(si, excise_account: str = '') -> Decimal:
+	for tax in si.get('taxes') or []:
+		if tax.get('account_head') == excise_account and excise_account:
+			continue
 		if flt(tax.get('rate')) > 0:
 			return Decimal(str(tax.get('rate')))
 	return DEFAULT_STANDARD_RATE
 
 
-def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
+def _line(idx: int, item, si, standard_rate: Decimal, excise: Decimal = Decimal('0')) -> InvoiceLine:
 	template = item.get('item_tax_template')
 	tpl = (
 		frappe.db.get_value(
@@ -319,7 +356,7 @@ def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 	# ERPNext spreads a document discount over the lines' net amounts and taxes what is left
 	after_discount = q2(abs(flt(item.get('net_amount')))) if item.get('net_amount') is not None else net
 	discount = max(q2(net - after_discount), q2(0))
-	tax = q2((net - discount) * rate / 100) if category == 'S' else q2(0)
+	tax = q2((net - discount + excise) * rate / 100) if category == 'S' else q2(0)
 	codes = (
 		frappe.db.get_value(
 			'Item', item.get('item_code'), ['uae_item_type_code', 'uae_hs_code', 'uae_sac_code'], as_dict=True
@@ -354,6 +391,7 @@ def _line(idx: int, item, si, standard_rate: Decimal) -> InvoiceLine:
 		).strip(),
 		gross_price=gross_price if gross_price > unit_price else None,
 		discount=discount,
+		excise=excise,
 	)
 
 
@@ -366,7 +404,7 @@ def _subtotals(lines) -> tuple[TaxSubtotal, ...]:
 	groups: dict[tuple[str, Decimal], list[Decimal]] = {}
 	for ln in lines:
 		groups.setdefault((ln.vat_category, ln.vat_rate), [Decimal('0'), Decimal('0')])
-		groups[(ln.vat_category, ln.vat_rate)][0] += ln.net_amount - ln.discount
+		groups[(ln.vat_category, ln.vat_rate)][0] += ln.net_amount - ln.discount + ln.excise
 		groups[(ln.vat_category, ln.vat_rate)][1] += ln.tax_amount
 	return tuple(
 		TaxSubtotal(category=cat, rate=rate, taxable_amount=q2(taxable), tax_amount=q2(tax))
@@ -547,6 +585,11 @@ def validate_model(m: UAEInvoice) -> list[str]:
 	for ln in m.lines:
 		if ln.quantity <= 0:
 			rule('IBR-LINE-QTY', f'Line {ln.id}: quantity must be greater than zero')
+		if ln.vat_category == 'S' and ln.vat_rate != Decimal('5'):
+			rule(
+				'IBR-190-AE',
+				f'Line {ln.id}: the standard rate is 5.00, not {ln.vat_rate} (is an Excise Tax row set as the Excise Tax Account?)',
+			)
 		if ln.vat_category not in VAT_CATEGORIES:
 			rule('IBR-VAT-CAT', f'Line {ln.id}: unknown VAT category {ln.vat_category!r}')
 		if ln.vat_category == 'E' and ln.exemption_reason_code not in EXEMPTION_REASONS:
@@ -570,7 +613,7 @@ def validate_model(m: UAEInvoice) -> list[str]:
 			rule('IBR-ITEM-TYPE', f'Line {ln.id}: services need a SAC code on the Item')
 		elif ln.item_type_code == 'B' and not (ln.hs_code and ln.sac_code):
 			rule('IBR-ITEM-TYPE', f'Line {ln.id}: items of type Both need HS and SAC codes on the Item')
-	if q2(sum((ln.net_amount for ln in m.lines), Decimal('0'))) != m.line_extension_amount:
+	if q2(sum((ln.net_amount + ln.excise for ln in m.lines), Decimal('0'))) != m.line_extension_amount:
 		rule('IBR-TOTALS', 'Sum of line net amounts does not equal the line extension amount')
 	if q2(sum((s.tax_amount for s in m.tax_subtotals), Decimal('0'))) != m.tax_amount:
 		rule('IBR-TOTALS', 'Sum of tax subtotals does not equal the total tax amount')

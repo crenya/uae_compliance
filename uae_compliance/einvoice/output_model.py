@@ -328,7 +328,10 @@ def _address(name: str | None) -> Address | None:
 
 
 UAE_PEPPOL_SCHEME = '0235'
-# predefined participant for an export whose buyer is not on Peppol: reported to the FTA (C5) only
+# predefined participants (PINT AE BIS 1.5.3): the document is reported to the FTA (C5) only
+DEEMED_SUPPLY_PARTICIPANT = '0235:9900000097'
+NOT_SUBJECT_PARTICIPANT = '0235:9900000098'
+# an export whose buyer is not on Peppol
 EXPORT_PARTICIPANT = '0235:9900000099'
 
 
@@ -379,6 +382,7 @@ def _buyer(si) -> Party:
 				'uae_legal_registration_type',
 				'uae_legal_registration_number',
 				'uae_legal_registration_authority',
+				'uae_not_subject_to_einvoicing',
 				'customer_primary_address',
 			],
 			as_dict=True,
@@ -387,7 +391,11 @@ def _buyer(si) -> Party:
 	)
 	trn = (si.get('tax_id') or c.tax_id or '').strip()
 	peppol_id = peppol_endpoint(c.uae_peppol_id, trn)
-	if cint(si.get('uae_transaction_export')) and not (c.uae_peppol_id or '').strip():
+	if cint(si.get('uae_transaction_deemed_supply')):
+		peppol_id = DEEMED_SUPPLY_PARTICIPANT
+	elif cint(c.uae_not_subject_to_einvoicing):
+		peppol_id = NOT_SUBJECT_PARTICIPANT
+	elif cint(si.get('uae_transaction_export')) and not (c.uae_peppol_id or '').strip():
 		peppol_id = EXPORT_PARTICIPANT
 	return Party(
 		name=si.get('customer_name') or c.customer_name or customer or '',
@@ -439,6 +447,8 @@ def validate_model(m: UAEInvoice) -> list[str]:
 			rule(rule_id, f'{label} trade licence needs its issuing authority (e.g. DED, IFZA)')
 	if m.payment_means_code == '30' and not m.payee_account:
 		rule('IBR-192-AE', 'Credit transfer needs the payee IBAN in UAE E-Invoicing Settings')
+	if m.currency != LOCAL_CURRENCY and not (m.exchange_rate and m.exchange_rate > 0):
+		rule('IBR-159-AE', f'A {m.currency} invoice needs its exchange rate to AED')
 	if m.is_credit_note and m.credit_note_reason_code and m.credit_note_reason_code not in CREDIT_NOTE_REASONS:
 		rule('IBR-001-AE', f'Credit note reason {m.credit_note_reason_code!r} is not a PINT AE reason code')
 	if m.is_credit_note and m.credit_note_reason_code in CREDIT_NOTE_REASONS:

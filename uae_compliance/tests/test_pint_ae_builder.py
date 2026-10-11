@@ -164,6 +164,53 @@ class TestPintAeBuilder(FrappeTestCase):
 		earlier = self.root(uae_tax_point_date='2026-08-15')
 		self.assertEqual(earlier.findtext('cbc:TaxPointDate', namespaces=NS), '2026-08-15')
 
+	def test_foreign_currency_carries_the_aed_amounts(self):
+		"""A USD invoice also states its VAT and total with VAT in AED (ibr-175-ae, IBG-37, BTAE-20),
+		the exchange rate (ibr-159-ae) and each line in AED (BTAE-10, BTAE-08)."""
+		xml = self.xml(
+			currency='USD',
+			conversion_rate=3.6725,
+			debit_to=f'Debtors USD - {ABBR}',
+			price_list_currency='USD',
+			plc_conversion_rate=3.6725,
+		)
+		self.assertEqual(validate_against_xsd(xml), [])
+		root = etree.fromstring(xml.encode())
+		self.assertEqual(root.findtext('cac:TaxExchangeRate/cbc:CalculationRate', namespaces=NS), '3.672500')
+		# 200 USD + 10 VAT; in AED 734.50 + 36.73
+		totals = root.findall('cac:TaxTotal', NS)
+		self.assertEqual(
+			[(t.find('cbc:TaxAmount', NS).text, t.find('cbc:TaxAmount', NS).get('currencyID')) for t in totals],
+			[('10.00', 'USD'), ('36.73', 'AED')],
+		)
+		self.assertIsNone(totals[1].find('cac:TaxSubtotal', NS))
+		[aed_total] = [
+			ref
+			for ref in root.findall('cac:AdditionalDocumentReference', NS)
+			if ref.findtext('cbc:DocumentTypeCode', namespaces=NS) == 'aedtotal-incl-vat'
+		]
+		self.assertEqual(
+			(aed_total.findtext('cbc:ID', namespaces=NS), aed_total.findtext('cbc:DocumentDescription', namespaces=NS)),
+			('AED', '771.23'),
+		)
+		ext = root.find('cac:InvoiceLine/cac:ItemPriceExtension', NS)
+		self.assertEqual(
+			(ext.findtext('cbc:Amount', namespaces=NS), ext.find('cbc:Amount', NS).get('currencyID')), ('734.50', 'AED')
+		)
+		self.assertEqual(ext.findtext('cac:TaxTotal/cbc:TaxAmount', namespaces=NS), '36.73')
+
+	def test_aed_invoice_states_its_lines_in_aed_only_once(self):
+		"""Every line carries its AED amounts (ItemPriceExtension is 1..1); an AED invoice has one
+		tax total and no AED total reference."""
+		root = self.root()
+		ext = root.find('cac:InvoiceLine/cac:ItemPriceExtension', NS)
+		self.assertEqual(
+			(ext.findtext('cbc:Amount', namespaces=NS), ext.findtext('cac:TaxTotal/cbc:TaxAmount', namespaces=NS)),
+			('200.00', '10.00'),
+		)
+		self.assertEqual(len(root.findall('cac:TaxTotal', NS)), 1)
+		self.assertIsNone(root.find('cac:AdditionalDocumentReference', NS))
+
 	def test_credit_note_has_no_vat_point_date(self):
 		# a credit note (381/81) never carries a VAT point date, even one before the issue date (ibr-124-ae)
 		original = make_sales_invoice()
@@ -244,6 +291,21 @@ class TestPintAeBuilder(FrappeTestCase):
 			['Way 3345, Al Khuwair', 'Muscat', 'Muscat Governorate'],
 		)
 		self.assertEqual(address.findtext('cac:Country/cbc:IdentificationCode', namespaces=NS), 'OM')
+
+	def endpoint(self, **kw):
+		ep = self.root(**kw).find('cac:AccountingCustomerParty/cac:Party/cbc:EndpointID', NS)
+		return f'{ep.get("schemeID")}:{ep.text}'
+
+	def test_predefined_participants_report_to_the_fta_only(self):
+		"""PINT AE BIS 1.5.3: deemed supply 9900000097, a buyer not subject to UAE e-invoicing
+		9900000098, even when the buyer has a Peppol ID; otherwise the buyer's own participant."""
+		self.assertEqual(self.endpoint(), f'0235:{BUYER_TRN[:10]}')
+		self.assertEqual(self.endpoint(uae_transaction_deemed_supply=1), '0235:9900000097')
+		frappe.db.set_value('Customer', CUSTOMER, 'uae_not_subject_to_einvoicing', 1)
+		self.addCleanup(frappe.db.set_value, 'Customer', CUSTOMER, 'uae_not_subject_to_einvoicing', 0)
+		self.assertEqual(self.endpoint(), '0235:9900000098')
+		# a deemed supply has no buyer at all, so it wins
+		self.assertEqual(self.endpoint(uae_transaction_deemed_supply=1), '0235:9900000097')
 
 	def test_export_needs_a_deliver_to_address_and_others_have_none(self):
 		si = make_sales_invoice(submit=False, uae_transaction_export=1)

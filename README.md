@@ -21,7 +21,8 @@ Only **B2B and B2G** are in scope. B2C sales are not e-invoiced, and no QR code 
 - Sales Invoice → Tax Invoice (380), or Commercial Invoice (480) when every line is out of scope.
 - Credit notes (381 / 81) against an ERPNext invoice, with the FTA reason code (Article 61(1) cases A–E, or VD for a volume discount).
 - Transaction-type flags (free zone, deemed supply, profit margin, summary, continuous supply, disclosed agent, e-commerce, export).
-- **Exports**: a buyer that is not on Peppol is reported with the FTA participant `0235:9900000099`, with the deliver-to address.
+- **FTA-only documents** (PINT AE predefined participants): a deemed supply is reported with `0235:9900000097`, a buyer not subject to UAE e-invoicing with `0235:9900000098`, and an export to a buyer not on Peppol with `0235:9900000099` and the deliver-to address. These documents go to the FTA only, not to a buyer.
+- **Foreign currency**: an invoice in another currency also states its VAT, its total with VAT and each line in AED, at the invoice's exchange rate.
 - Standard, zero-rated, exempt, out-of-scope and reverse-charge lines, with their reason and nature codes.
 - Submit gate: an invoice that would fail PINT AE validation cannot be submitted, and the message names the rule (e.g. *IBR-143-AE*).
 - Sending: on submit (*Live*), or hourly (*Batches*). Temporary failures are marked *Resend* and retried.
@@ -103,6 +104,7 @@ Use **Verify Credentials** to test the login. Fynamics tokens are obtained with 
 
 - **Tax ID**: the buyer's 15-digit TRN.
 - **Peppol ID**: only when it differs from `0235:<TIN>`. Leave it blank for an export buyer that is not on Peppol.
+- **Not Subject to UAE E-Invoicing**: tick for a buyer outside the UAE e-invoicing rules. Its invoices are reported to the FTA only, and it needs no TRN or Peppol ID.
 - **Legal Registration Type / Number / Authority** (IBR-101-AE).
 - **Address**: for a UAE buyer, with its **Emirate**.
 
@@ -135,6 +137,8 @@ Use **Verify Credentials** to test the login. Fynamics tokens are obtained with 
   - `DL8.61.1.E` tax charged in error
   - `VD` volume discount, which carries no reference to an original invoice
 - **Export**: tick **Export** on the Sales Invoice. Give a shipping address (or a customer address) with street, city, region and country (IBR-152-AE).
+- **Deemed supply** (a supply without consideration): tick **Deemed Supply** on the Sales Invoice. It is reported to the FTA only.
+- **Foreign currency**: the Sales Invoice's exchange rate converts the AED amounts. It must be set (IBR-159-AE).
 
 ### 8. Check before go-live
 
@@ -194,14 +198,12 @@ To run the batch now, use the **E-Invoicing Sync** page.
 
 ## Known limitations
 
-Checked against PINT AE and the Fynamics UAE sandbox on 10 October 2026.
+Checked against PINT AE (PDK 1.4.4) and the Fynamics UAE sandbox on 11 October 2026.
 
 | Topic | Status |
 |---|---|
 | **Debit notes, prepayment invoices** | Not part of PINT AE (only types 380/480 and 381/81). An advance is deducted on the final invoice (PrepaidAmount). |
-| **Foreign currency** | Issue invoices in AED. A non-AED invoice must also carry its VAT total in AED (ibr-175), which is not built yet. |
-| **Other FTA participants** | Only the export participant `9900000099` is used. Buyers not subject to e-invoicing (`9900000098`) and deemed supplies (`9900000097`) are not handled yet. |
-| **Self-billing** | Not supported. |
+| **Self-billing** | Not supported (the separate `selfbilling-1@ae-1` profile). |
 | **B2C, QR code** | Out of scope of the UAE mandate. |
 
 ## Development

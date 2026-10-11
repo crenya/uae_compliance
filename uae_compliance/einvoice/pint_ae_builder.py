@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from lxml import etree
 
-from uae_compliance.einvoice.output_model import UAEInvoice
+from uae_compliance.einvoice.output_model import UAEInvoice, q2
 
 CUSTOMIZATION_ID = 'urn:peppol:pint:billing-1@ae-1'
 PROFILE_ID = 'urn:peppol:bis:billing'
@@ -44,6 +44,13 @@ def _cac(parent, tag: str):
 
 def _amount(parent, tag: str, value: Decimal, currency: str):
 	return _cbc(parent, tag, f'{value:.2f}', currencyID=currency)
+
+
+def _in_aed(model: UAEInvoice, value: Decimal) -> Decimal:
+	"""An amount in the tax accounting currency, AED, at the invoice's exchange rate."""
+	if model.currency == LOCAL_CURRENCY or not model.exchange_rate:
+		return value
+	return q2(value * model.exchange_rate)
 
 
 def _percent(value: Decimal) -> str:
@@ -96,6 +103,13 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		if model.billing_reference_date:
 			_cbc(ref, 'IssueDate', model.billing_reference_date)
 
+	if cur != LOCAL_CURRENCY:
+		# invoice total with VAT in AED (BTAE-20, ibr-175-ae)
+		aed_total = _cac(root, 'AdditionalDocumentReference')
+		_cbc(aed_total, 'ID', LOCAL_CURRENCY)
+		_cbc(aed_total, 'DocumentTypeCode', 'aedtotal-incl-vat')
+		_cbc(aed_total, 'DocumentDescription', f'{_in_aed(model, model.tax_inclusive_amount):.2f}')
+
 	_party(root, 'AccountingSupplierParty', model.seller)
 	_party(root, 'AccountingCustomerParty', model.buyer)
 
@@ -136,6 +150,10 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		)
 		_tax_category(st, 'TaxCategory', sub.category, sub.rate, exemption)
 
+	if cur != LOCAL_CURRENCY:
+		# invoice total VAT in the tax accounting currency (IBG-37, ibr-175-ae)
+		_amount(_cac(root, 'TaxTotal'), 'TaxAmount', _in_aed(model, model.tax_amount), LOCAL_CURRENCY)
+
 	total = _cac(root, 'LegalMonetaryTotal')
 	_amount(total, 'LineExtensionAmount', model.line_extension_amount, cur)
 	_amount(total, 'TaxExclusiveAmount', model.tax_exclusive_amount, cur)
@@ -172,6 +190,10 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		_cbc(price_allowance, 'ChargeIndicator', 'false')
 		_amount(price_allowance, 'Amount', gross - ln.unit_price, cur)
 		_amount(price_allowance, 'BaseAmount', gross, cur)
+		# line amounts in AED (BTAE-10, BTAE-08), required on every line
+		extension = _cac(line, 'ItemPriceExtension')
+		_amount(extension, 'Amount', _in_aed(model, ln.net_amount), LOCAL_CURRENCY)
+		_amount(_cac(extension, 'TaxTotal'), 'TaxAmount', _in_aed(model, ln.tax_amount), LOCAL_CURRENCY)
 
 	return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding='UTF-8').decode()
 

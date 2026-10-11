@@ -79,6 +79,7 @@ def get_data(company):
 			'uae_legal_registration_type',
 			'uae_legal_registration_number',
 			'uae_legal_registration_authority',
+			'uae_not_subject_to_einvoicing',
 			'customer_primary_address',
 		],
 		order_by='name',
@@ -130,7 +131,9 @@ def setup_problems(settings):
 def customer_problems(customer):
 	problems = []
 	trn = (customer.tax_id or '').strip()
-	if not (trn or customer.uae_peppol_id):
+	if customer.uae_not_subject_to_einvoicing:
+		pass  # reported to the FTA with the predefined participant 9900000098
+	elif not (trn or customer.uae_peppol_id):
 		problems.append(_('IBR-BUYER-ID: set the Tax ID (TRN) or a Peppol ID'))
 	elif trn and not (trn.isdigit() and len(trn) == 15) and not customer.uae_peppol_id:
 		problems.append(_('The Tax ID must be the 15-digit TRN, or set a Peppol ID'))

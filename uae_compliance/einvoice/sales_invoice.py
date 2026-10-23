@@ -16,6 +16,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from uae_compliance import logger
+from uae_compliance.einvoice.exclusions import EXCLUDED_STATUS, tax_group_excluded
 from uae_compliance.einvoice.output_model import build_model, validate_model
 from uae_compliance.einvoice.pint_ae_builder import build_invoice_xml
 from uae_compliance.throw import fthrow
@@ -48,7 +49,7 @@ def validate(doc, method=None):
 	if doc.docstatus != 1 or doc.flags.ignore_uae_validation or cint(doc.get('is_consolidated')):
 		return
 	settings = UAEEInvoicingSettings.for_company(doc.company)
-	if not settings:
+	if not settings or tax_group_excluded(doc, settings):
 		return
 	errors = validate_model(build_model(doc, settings))
 	if errors:
@@ -62,6 +63,10 @@ def validate(doc, method=None):
 def on_submit(doc, method=None):
 	settings = UAEEInvoicingSettings.for_company(doc.company)
 	if not settings:
+		return
+	if tax_group_excluded(doc, settings):
+		# an Excluded Transaction (MD 197/2026): not e-invoiced, but marked so it is not missed
+		doc.db_set('uae_status', EXCLUDED_STATUS, update_modified=False)
 		return
 	if frappe.db.exists(SIAF, {'sales_invoice': doc.name, 'docstatus': ['<', 2]}):
 		logger.info(f'{doc.name}: SIAF already exists, skipping')

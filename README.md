@@ -176,7 +176,15 @@ MoF E-Invoicing Guidelines 10.3: under an agreement with a VAT-registered suppli
 
 Fynamics lists our own self-billed documents in our inbox as *SELF_BILLING*. They are linked to their Purchase Invoice, not drafted again.
 
-### 10. Check before go-live
+### 10. Tax Group transactions (Ministerial Decision 197/2026)
+
+Business transactions between members of the same VAT Tax Group are **Excluded Transactions for 24 months from 1 January 2027** (to 31 December 2028), and are not e-invoiced.
+
+- Tick **Member of our VAT Tax Group** on the Customer (and on the Supplier, for self-billing). A party with the company's own TRN is treated as a member too: a Tax Group is registered as a single Taxable Person (FDL Art. 1, 14).
+- Such an invoice dated inside the window skips the e-invoicing rules and is not sent. The invoice shows *UAE E-Invoice Status: Excluded (Tax Group)*.
+- From 1 January 2029 these transactions are e-invoiced again, with no change needed.
+
+### 11. Check before go-live
 
 - Run the **UAE E-Invoicing Readiness** report. It lists everything that would stop the company's e-invoices:
   - settings, credentials and scheduler;

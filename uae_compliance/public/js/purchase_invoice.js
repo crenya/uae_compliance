@@ -40,6 +40,15 @@ frappe.ui.form.on("Purchase Invoice", {
 				__("UAE E-Invoicing")
 			);
 		}
+		// a self-billed purchase within our Tax Group (MD 197/2026): not e-invoiced
+		if (frm.doc.docstatus === 1 && (frm.doc.uae_status || "").startsWith("Excluded")) {
+			frm.set_intro(
+				`<b>${__("UAE E-Invoice Status (self-billed)")}: ${__(
+					frm.doc.uae_status
+				)}</b> — ${__("not e-invoiced (Ministerial Decision 197/2026)")}`,
+				"gray"
+			);
+		}
 		// a self-billed e-invoice we issued for the supplier
 		if (frm.doc.docstatus === 1 && frm.doc.uae_record) {
 			const status = frm.doc.uae_status || "Ready For Batch";

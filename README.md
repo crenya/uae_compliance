@@ -238,6 +238,12 @@ The rate limit is 300 requests per minute per IP. Invoices are sent one at a tim
 - Cancelling or deleting the draft sets the record back to Received, so it can be drafted again.
 - *ASP Status* and *FTA Reporting (C5)* show the supplier e-invoice's own status.
 
+**Before submitting:** *UAE E-Invoicing → Validate with ASP* on a draft Sales Invoice (or on an e-invoice record waiting to be sent) runs our own checks, then the ASP's full PINT AE / FTA validation, and lists every error at once. Nothing is stored or sent.
+
+**Sending twice is safe.** If an invoice reaches the ASP but the reply is lost (a timeout), the retry is answered "Invoice number already exists"; the record then takes over the original document's id and status (e.g. Accepted) instead of turning Rejected.
+
+**ASP Print** (on an Accepted invoice) opens the ASP's PDF, in the print template set as default on its portal.
+
 To run the batch now, use the **E-Invoicing Sync** page.
 
 ## Known limitations

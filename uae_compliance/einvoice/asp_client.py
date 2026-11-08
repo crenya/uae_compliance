@@ -15,10 +15,12 @@ import time
 
 import frappe
 import requests
+from frappe import _
 from frappe.utils import now_datetime
 
 from uae_compliance import logger
 from uae_compliance.einvoice.alerts import ALERT_STATUSES, alert_record
+from uae_compliance.einvoice.exclusions import tax_group_excluded
 from uae_compliance.einvoice.output_model import build_model, validate_model
 from uae_compliance.einvoice.pint_ae_builder import build_invoice_xml
 from uae_compliance.einvoice.providers import AuthError, get_adapter, redact
@@ -165,6 +167,47 @@ def poll_siaf_status(siaf_name: str) -> str | None:
 	return result.integration_status
 
 
+def pre_validate_invoice(invoice) -> dict:
+	"""Our own PINT AE checks, then the ASP's full validation, without submitting anything:
+	{valid: True | False | None (no ASP check available), message, errors}."""
+	settings = UAEEInvoicingSettings.for_company(invoice.company)
+	if not settings:
+		return {
+			'valid': None,
+			'message': _('No active UAE E-Invoicing Settings for {0}.').format(invoice.company),
+			'errors': [],
+		}
+	if tax_group_excluded(invoice, settings):
+		return {'valid': None, 'message': _('A Tax Group transaction in 2027-2028 is not e-invoiced.'), 'errors': []}
+	model = build_model(invoice, settings)
+	errors = validate_model(model)
+	if errors:
+		return {'valid': False, 'message': _('The invoice fails the e-invoicing rules checked here.'), 'errors': errors}
+	adapter = get_adapter(settings)
+	payload = adapter.build_payload(model, frappe._dict(invoice_xml=build_invoice_xml(model)))
+	started = time.monotonic()
+	try:
+		result = adapter.pre_validate(payload)
+	except (AuthError, requests.RequestException) as e:
+		_log_error(None, adapter, 'Pre-validate', e, started, payload, reference=(invoice.doctype, invoice.name))
+		return {'valid': None, 'message': _('{0} could not be reached: {1}').format(adapter.name, e), 'errors': []}
+	if result is None:
+		return {'valid': None, 'message': _('{0} has no pre-validation.').format(adapter.name), 'errors': []}
+	log_exchange(
+		None,
+		request_type='Pre-validate',
+		provider=adapter.name,
+		endpoint=result.url,
+		http_method='POST',
+		status_code=result.status_code,
+		request_payload=payload,
+		response_payload=result.body,
+		duration_ms=int((time.monotonic() - started) * 1000),
+		reference=(invoice.doctype, invoice.name),
+	)
+	return {'valid': result.valid, 'message': result.message, 'errors': result.errors}
+
+
 def set_status(siaf, status: str, *, document_id=None, exchange_status=None, reporting_status=None) -> None:
 	"""Move the SIAF status and mirror it onto the Sales Invoice (without touching `modified`);
 	a record turning Failed or Rejected alerts the accounts team."""
@@ -219,10 +262,13 @@ def log_exchange(
 	return doc.name
 
 
-def _log_error(siaf, adapter, request_type: str, exc: Exception, started: float, payload: str = '') -> None:
+def _log_error(
+	siaf, adapter, request_type: str, exc: Exception, started: float, payload: str = '', reference=None
+) -> None:
 	response = getattr(exc, 'response', None)
 	log_exchange(
 		siaf,
+		reference=reference,
 		request_type=request_type,
 		provider=adapter.name,
 		endpoint=getattr(response, 'url', '') or '',
@@ -233,7 +279,15 @@ def _log_error(siaf, adapter, request_type: str, exc: Exception, started: float,
 		duration_ms=int((time.monotonic() - started) * 1000),
 		error=f'{type(exc).__name__}: {exc}',
 	)
-	logger.error(f'{siaf.name}: {request_type} failed: {type(exc).__name__}: {exc}')
+	logger.error(f'{siaf.name if siaf else reference[1]}: {request_type} failed: {type(exc).__name__}: {exc}')
 
 
-__all__ = ['POLLABLE', 'SUBMITTABLE', 'log_exchange', 'poll_siaf_status', 'set_status', 'submit_siaf']
+__all__ = [
+	'POLLABLE',
+	'SUBMITTABLE',
+	'log_exchange',
+	'poll_siaf_status',
+	'pre_validate_invoice',
+	'set_status',
+	'submit_siaf',
+]

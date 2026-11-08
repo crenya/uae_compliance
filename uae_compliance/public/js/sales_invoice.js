@@ -12,8 +12,38 @@ const UAE_STATUS_COLORS = {
 };
 const UAE_SUBMITTABLE = ["Ready For Batch", "Resend", "Failed"];
 
+// the ASP's full validation, without sending anything (shared with the e-invoice record form)
+function uae_pre_validate(doctype, name) {
+	frappe.call({
+		method: "uae_compliance.einvoice.api.pre_validate",
+		args: { doctype, name },
+		freeze: true,
+		freeze_message: __("Validating with the ASP..."),
+		callback: ({ message: result }) => {
+			const lines = [result.message, ...result.errors].filter(Boolean);
+			frappe.msgprint({
+				title: result.valid ? __("Passed validation") : __("Validation result"),
+				indicator: result.valid ? "green" : result.valid === false ? "red" : "orange",
+				message: lines.map((line) => frappe.utils.escape_html(line)).join("<br>"),
+			});
+		},
+	});
+}
+
 frappe.ui.form.on("Sales Invoice", {
 	refresh(frm) {
+		// a draft can be checked before it is submitted (UAE companies only)
+		if (frm.doc.docstatus === 0 && !frm.is_new()) {
+			frappe.db.get_value("Company", frm.doc.company, "country").then(({ message }) => {
+				if (message && message.country === "United Arab Emirates") {
+					frm.add_custom_button(
+						__("Validate with ASP"),
+						() => uae_pre_validate(frm.doctype, frm.doc.name),
+						__("UAE E-Invoicing")
+					);
+				}
+			});
+		}
 		// an Excluded Transaction (MD 197/2026): not e-invoiced
 		if (frm.doc.docstatus === 1 && (frm.doc.uae_status || "").startsWith("Excluded")) {
 			frm.set_intro(
@@ -40,6 +70,25 @@ frappe.ui.form.on("Sales Invoice", {
 				),
 			__("UAE E-Invoicing")
 		);
+		if (["Accepted", "Accepted with warnings"].includes(status)) {
+			frm.add_custom_button(
+				__("ASP Print"),
+				() =>
+					frappe.call({
+						method: "uae_compliance.einvoice.api.asp_print_url",
+						args: { siaf_name: frm.doc.uae_record },
+						callback: ({ message }) => window.open(message),
+					}),
+				__("UAE E-Invoicing")
+			);
+		}
+		if (UAE_SUBMITTABLE.includes(status)) {
+			frm.add_custom_button(
+				__("Validate with ASP"),
+				() => uae_pre_validate(frm.doctype, frm.doc.name),
+				__("UAE E-Invoicing")
+			);
+		}
 		if (
 			UAE_SUBMITTABLE.includes(status) &&
 			frappe.model.can_write("UAE Sales Invoice Additional Fields")

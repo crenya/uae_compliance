@@ -26,7 +26,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Request Type",
-   "options": "Authenticate\nVerify\nSubmit Invoice\nStatus Check\nFetch Document\nRegister Webhook\nOther"
+   "options": "Authenticate\nVerify\nSubmit Invoice\nStatus Check\nFetch Document\nRegister Webhook\nPre-validate\nOther"
   },
   {
    "fieldname": "provider",
@@ -99,7 +99,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-08-23 03:18:55.475784",
+ "modified": "2026-11-08 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE Integration Log",

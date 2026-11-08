@@ -10,7 +10,7 @@ from frappe import _
 from frappe.utils import get_url
 from frappe.utils.password import set_encrypted_password
 
-from uae_compliance.einvoice.asp_client import submit_siaf
+from uae_compliance.einvoice.asp_client import pre_validate_invoice, settings_for, submit_siaf
 from uae_compliance.einvoice.providers import get_adapter
 from uae_compliance.throw import fthrow
 from uae_compliance.uae_compliance.doctype.uae_sales_invoice_additional_fields.uae_sales_invoice_additional_fields import (
@@ -51,6 +51,34 @@ def fix_rejection(siaf_name: str) -> str:
 	new = create_siaf(invoice)
 	invoice.db_set({'uae_record': new.name, 'uae_status': new.integration_status}, update_modified=False)
 	return new.name
+
+
+@frappe.whitelist()
+def pre_validate(doctype: str, name: str) -> dict:
+	"""Validate an invoice, draft or submitted, with the ASP without sending it (desk button)."""
+	from uae_compliance.einvoice.self_billing import is_self_billed
+
+	if doctype not in ('Sales Invoice', 'Purchase Invoice'):
+		fthrow(_('Only Sales Invoices and self-billed Purchase Invoices are e-invoiced.'))
+	_require(doctype, 'read', name)
+	invoice = frappe.get_doc(doctype, name)
+	if doctype == 'Purchase Invoice' and not is_self_billed(invoice):
+		fthrow(_('Only self-billed Purchase Invoices are e-invoiced by us.'))
+	return pre_validate_invoice(invoice)
+
+
+@frappe.whitelist()
+def asp_print_url(siaf_name: str) -> str:
+	"""The ASP's printable invoice (its default print template) for an accepted e-invoice."""
+	_require(SIAF, 'read', siaf_name)
+	siaf = frappe.get_doc(SIAF, siaf_name)
+	if siaf.integration_status not in ('Accepted', 'Accepted with warnings') or not siaf.document_id:
+		fthrow(_('The ASP prints an e-invoice only once it is accepted.'))
+	settings = settings_for(siaf)
+	result = get_adapter(settings).get_status(siaf.document_id) if settings else None
+	if not (result and result.print_url):
+		fthrow(_('The ASP returned no printable invoice for this record.'))
+	return result.print_url
 
 
 @frappe.whitelist()

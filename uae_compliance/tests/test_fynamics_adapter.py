@@ -15,6 +15,7 @@ from uae_compliance.einvoice.providers.base import clear_token
 from uae_compliance.einvoice.providers.fynamics import (
 	AUTH_PATH,
 	INVOICE_XML_PATH,
+	PRE_VALIDATE_PATH,
 	PRODUCTION_BASE_URL,
 	SANDBOX_BASE_URL,
 	STATUS_PATH,
@@ -153,3 +154,82 @@ class TestFynamicsAdapter(FrappeTestCase):
 			self.add_token()
 		responses.add(responses.GET, url, json={'message': 'getDocumentStatus not found'}, status=404)
 		self.assertIsNone(self.adapter().get_status(UUID).integration_status)
+
+	@responses.activate
+	def test_a_duplicate_takes_over_the_original_document(self):
+		"""Live 2026-11-08: a resubmitted invoice number answers success 0 with the original's report."""
+		self.add_token()
+		original = {
+			'messageUuid': UUID,
+			'documentStatus': 'SUCCESS',
+			'from_c2': {'message': 'C2 Document validation done', 'validationResults': []},
+			'to_c3': {'status': 'SUCCESS'},
+			'to_c5': {'status': 'SUCCESS'},
+			'print_url': 'https://fynamics.test/print/x',
+		}
+		message = 'Invoice number already exists for this seller. Please use a unique invoice number.'
+		responses.add(
+			responses.POST, f'{BASE}{INVOICE_XML_PATH}', json={'success': 0, 'message': message, 'data': original}
+		)
+		result = self.adapter().submit(XML, None)
+		self.assertEqual(
+			(result.ok, result.integration_status, result.document_id, result.exchange_status, result.reporting_status),
+			(True, 'Accepted', UUID, 'SUCCESS', 'SUCCESS'),
+		)
+		# the original still on its way, or refused, stays so
+		for document_status, expected, ok in (('QUEUED', 'Submitted', True), ('FAILED', 'Rejected', False)):
+			responses.replace(
+				responses.POST,
+				f'{BASE}{INVOICE_XML_PATH}',
+				json={'success': 0, 'message': message, 'data': dict(original, documentStatus=document_status)},
+			)
+			result = self.adapter().submit(XML, None)
+			self.assertEqual((result.ok, result.integration_status, result.document_id), (ok, expected, UUID))
+
+	@responses.activate
+	def test_pre_validate_sends_our_xml_and_lists_every_error(self):
+		self.add_token()
+		url = f'{BASE}{PRE_VALIDATE_PATH}'
+		responses.add(
+			responses.POST,
+			url,
+			json={'success': 1, 'valid': True, 'message': 'Invoice passed the validation without errors.'},
+		)
+		passed = self.adapter().pre_validate(XML)
+		self.assertEqual((passed.valid, passed.errors), (True, []))
+		sent = responses.calls[-1].request
+		self.assertEqual((sent.headers['Content-Type'], sent.body), ('application/xml', XML.encode()))
+		responses.replace(
+			responses.POST,
+			url,
+			json={
+				'success': 1,
+				'valid': False,
+				'message': 'C2 Document validation failed',
+				'validationResults': [
+					{'flag': 'fatal', 'rule': 'ibr-co-15', 'text': '[ibr-co-15]-Invoice total amount with Tax'},
+					{'flag': 'fatal', 'rule': 'ibr-010', 'text': '[ibr-010]-Buyer postal address'},
+				],
+			},
+		)
+		failed = self.adapter().pre_validate(XML)
+		self.assertEqual((failed.valid, failed.message), (False, 'C2 Document validation failed'))
+		self.assertEqual(
+			failed.errors,
+			['[ibr-co-15]-Invoice total amount with Tax', '[ibr-010]-Buyer postal address'],
+		)
+		responses.replace(
+			responses.POST, url, json={'success': 0, 'message': "User doesn't have access to the Seller VAT"}
+		)
+		refused = self.adapter().pre_validate(XML)
+		self.assertEqual((refused.valid, refused.message), (False, "User doesn't have access to the Seller VAT"))
+
+	@responses.activate
+	def test_status_carries_the_print_url(self):
+		self.add_token()
+		responses.add(
+			responses.GET,
+			f'{BASE}{STATUS_PATH.format(uuid=UUID)}',
+			json={'documentStatus': 'SUCCESS', 'print_url': 'https://fynamics.test/print/x'},
+		)
+		self.assertEqual(self.adapter().get_status(UUID).print_url, 'https://fynamics.test/print/x')

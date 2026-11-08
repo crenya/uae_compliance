@@ -96,6 +96,17 @@ class StatusResult:
 	body: str
 	url: str
 	status_code: int
+	print_url: str | None = None
+
+
+@dataclass
+class PreValidationResult:
+	valid: bool
+	message: str
+	errors: list[str]
+	body: str
+	url: str
+	status_code: int
 
 
 def status_for_http(status_code: int) -> str:
@@ -147,6 +158,10 @@ class BaseAdapter:
 		raise NotImplementedError
 
 	def get_status(self, document_id: str) -> StatusResult | None:
+		return None
+
+	def pre_validate(self, payload: str) -> PreValidationResult | None:
+		"""Run the ASP's checks without submitting; a provider without such an API has none."""
 		return None
 
 	def list_received(self, day: str) -> tuple[list, requests.Response | None]:

@@ -36,6 +36,7 @@ from uae_compliance.einvoice.providers.base import (
 	REQUEST_TIMEOUT,
 	AuthError,
 	BaseAdapter,
+	PreValidationResult,
 	StatusResult,
 	SubmitResult,
 	clear_token,
@@ -50,6 +51,7 @@ PRODUCTION_BASE_URL = 'https://uae.fynamicstax.com/api/partner'
 AUTH_PATH = '/auth/authenticate'
 INVOICE_XML_PATH = '/sales-invoice/invoice-xml'
 STATUS_PATH = '/sales-invoice/get-document-status/{uuid}'
+PRE_VALIDATE_PATH = '/sales-invoice/pre-validate'
 RECEIVED_PATH = '/sales-invoice/get-documents'
 
 # documentStatus -> integration_status; anything unknown keeps the record as it is
@@ -79,6 +81,15 @@ def rejection_message(body: dict) -> str | None:
 		results = (body.get('from_c2') or {}).get('validationResults') or []
 		texts = [result.get('text') for result in results if isinstance(result, dict) and result.get('text')]
 		return '\n'.join(texts) or body.get('message') or 'Rejected by Fynamics'
+	return None
+
+
+def duplicate_of(body: dict) -> dict | None:
+	"""An invoice number already submitted is answered {success: 0, message, data: the original
+	document's report} (Fynamics, 5 Nov 2026), so a retry after a timeout finds what was sent."""
+	data = body.get('data')
+	if body.get('success') in (0, '0', False) and isinstance(data, dict) and data.get('messageUuid'):
+		return data
 	return None
 
 
@@ -150,9 +161,15 @@ class FynamicsAdapter(BaseAdapter):
 			'POST', f'{self.base_url()}{INVOICE_XML_PATH}', 'application/xml', data=payload.encode()
 		)
 		body = _json(response)
+		original = duplicate_of(body) if response.ok else None
+		if original:
+			# the original is what the FTA has: take over its id and state
+			body = original
 		document_id = body.get('uuid') or body.get('messageUuid')
 		integration_status = status_for_http(response.status_code)
-		if response.ok and rejection_message(body):
+		if original:
+			integration_status = STATUS_MAP.get(str(body.get('documentStatus') or '').upper(), 'Submitted')
+		elif response.ok and rejection_message(body):
 			integration_status = 'Rejected'
 		return SubmitResult(
 			ok=response.ok and integration_status != 'Rejected',
@@ -174,7 +191,31 @@ class FynamicsAdapter(BaseAdapter):
 			body=response.text,
 			url=response.url,
 			status_code=response.status_code,
+			# the invoice PDF, once documentStatus is SUCCESS
+			print_url=body.get('print_url') if response.ok else None,
 			**_hops(body),
+		)
+
+	def pre_validate(self, payload: str) -> PreValidationResult:
+		response = self._request(
+			'POST', f'{self.base_url()}{PRE_VALIDATE_PATH}', 'application/xml', data=payload.encode()
+		)
+		body = _json(response)
+		results = body.get('validationResults') or []
+		# each text already starts with its rule: "[ibr-co-16]-Amount due for payment ..."
+		errors = [
+			result.get('text') or result.get('rule') or ''
+			for result in results
+			if isinstance(result, dict) and (result.get('text') or result.get('rule'))
+		]
+		message = body.get('message') or (response.reason if not response.ok else '')
+		return PreValidationResult(
+			valid=response.ok and body.get('success') in (1, '1', True) and body.get('valid') is True,
+			message=message or '',
+			errors=errors,
+			body=response.text,
+			url=response.url,
+			status_code=response.status_code,
 		)
 
 	def list_received(self, day: str):

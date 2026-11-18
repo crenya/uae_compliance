@@ -158,6 +158,9 @@ class TestOutputModel(FrappeTestCase):
 		si.uae_rcm_nature_code = 'DL8.48.8.1'
 		si.items[0].barcode = GTIN
 		self.assertEqual(validate_model(build_model(si, get_settings())), [])
+		# PINT AE 1.0.5 (Change 7): metal scrap trading
+		si.uae_rcm_nature_code = 'DL8.48.8.3'
+		self.assertEqual(validate_model(build_model(si, get_settings())), [])
 
 	def test_out_of_scope_type_codes(self):
 		si = make_sales_invoice(submit=False, uae_vat_category='Out of Scope (O)')
@@ -208,11 +211,19 @@ class TestOutputModel(FrappeTestCase):
 
 	def test_item_type_needs_code(self):
 		si = make_sales_invoice(submit=False)
-		frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'G', 'uae_hs_code': ''})
+		sac = frappe.db.get_value('Item', ITEM, 'uae_sac_code')
 		try:
+			frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'G', 'uae_hs_code': ''})
 			self.assertIn('IBR-ITEM-TYPE', rules(build_model(si, get_settings())))
+			# PINT AE 1.0.5 (Change 6): no SAC code needed; Both needs the HS code (ibr-186-ae)
+			frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'S', 'uae_sac_code': ''})
+			self.assertNotIn('IBR-ITEM-TYPE', rules(build_model(si, get_settings())))
+			frappe.db.set_value('Item', ITEM, 'uae_item_type_code', 'B')
+			self.assertIn('IBR-ITEM-TYPE', rules(build_model(si, get_settings())))
+			frappe.db.set_value('Item', ITEM, 'uae_hs_code', '8471.30')
+			self.assertNotIn('IBR-ITEM-TYPE', rules(build_model(si, get_settings())))
 		finally:
-			frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'S', 'uae_hs_code': ''})
+			frappe.db.set_value('Item', ITEM, {'uae_item_type_code': 'S', 'uae_hs_code': '', 'uae_sac_code': sac})
 
 	def test_peppol_endpoint_is_the_tin(self):
 		# Fynamics' PINT AE samples: EndpointID 0235 + 10-digit TIN, CompanyID the 15-digit TRN

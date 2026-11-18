@@ -1,6 +1,8 @@
 # Copyright (c) 2026, sammish and contributors
 # For license information, please see license.txt
 
+from datetime import timedelta
+
 import frappe
 from frappe.tests.utils import FrappeTestCase
 from lxml import etree
@@ -8,6 +10,7 @@ from lxml import etree
 from uae_compliance.einvoice.output_model import build_model, q2, validate_model
 from uae_compliance.einvoice.pint_ae_builder import (
 	CUSTOMIZATION_ID,
+	PINT_AE_1_0_5_FROM,
 	PROFILE_ID,
 	build_invoice_xml,
 	validate_against_xsd,
@@ -145,6 +148,32 @@ class TestPintAeBuilder(FrappeTestCase):
 		)
 		model = build_model(single, get_settings())
 		self.assertEqual((model.tax_amount, q2(single.total_taxes_and_charges)), (q2(450), q2(450)))
+
+	def test_reverse_charge_discount_rate_follows_the_validator_in_force(self):
+		"""A reverse charge document allowance has the rate 0 under PINT AE 1.0.4 and a rate above
+		zero under 1.0.5 (aligned-ibrp-ae-06, Change 8); the lines and the breakdown keep 0."""
+		si = make_sales_invoice(
+			submit=False,
+			uae_vat_category='Reverse Charge (AE)',
+			uae_rcm_nature_code='DL8.48.8.2',
+			taxes=[],
+			apply_discount_on='Net Total',
+			additional_discount_percentage=10,
+		)
+		si.items[0].barcode = GTIN
+		model = build_model(si, get_settings())
+		self.assertEqual(validate_model(model), [])
+
+		def rates(today):
+			root = etree.fromstring(build_invoice_xml(model, today=today).encode())
+			return (
+				root.findtext('cac:AllowanceCharge/cac:TaxCategory/cbc:Percent', namespaces=NS),
+				root.findtext('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory/cbc:Percent', namespaces=NS),
+				root.findtext('cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent', namespaces=NS),
+			)
+
+		self.assertEqual(rates(PINT_AE_1_0_5_FROM - timedelta(days=1)), ('0', '0', '0'))
+		self.assertEqual(rates(PINT_AE_1_0_5_FROM), ('5', '0', '0'))
 
 	def line_category(self, root):
 		return root.find('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory', NS)

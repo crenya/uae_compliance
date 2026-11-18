@@ -62,8 +62,12 @@ class TestReadiness(FrappeTestCase):
 		self.assertFalse(self.has(self.problems(CUSTOMER), 'IBR-BUYER-ID'))
 
 	def test_item_codes(self):
+		# PINT AE 1.0.5: a service needs no SAC code, an item of type Both needs the HS code only
 		self.change('Item', ITEM, 'uae_sac_code', '')
-		self.assertTrue(self.has(self.problems(ITEM), 'IBR-ITEM-TYPE'))
+		self.assertFalse(self.has(self.problems(ITEM), 'IBR-ITEM-TYPE'))
+		self.change('Item', ITEM, 'uae_item_type_code', 'B')
+		self.change('Item', ITEM, 'uae_hs_code', '')
+		self.assertEqual(self.problems(ITEM), ['IBR-ITEM-TYPE: items of type Both need an HS code'])
 		self.change('Item', ITEM, 'uae_item_type_code', 'G')
 		self.assertEqual(self.problems(ITEM), ['IBR-ITEM-TYPE: goods need an HS code'])
 

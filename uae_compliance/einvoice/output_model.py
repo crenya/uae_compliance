@@ -23,7 +23,8 @@ VAT_CATEGORIES = ('S', 'Z', 'E', 'O', 'AE')
 # PINT AE Aligned-TaxExemptionCodes (Art. 46: financial services, residential, bare land, local transport)
 EXEMPTION_REASONS = ('DL8.46.1', 'DL8.46.2', 'DL8.46.3', 'DL8.46.4')
 # PINT AE GoodsType: goods under the domestic reverse charge (Art. 48)
-REVERSE_CHARGE_GOODS = ('DL8.48.3.1', 'DL8.48.3.2', 'DL8.48.3.3', 'DL8.48.8.1', 'DL8.48.8.2')
+# PINT AE 1.0.5 (Change 7) adds DL8.48.8.3 Metal Scrap Trading (Cabinet Decision No. 153 of 2025)
+REVERSE_CHARGE_GOODS = ('DL8.48.3.1', 'DL8.48.3.2', 'DL8.48.3.3', 'DL8.48.8.1', 'DL8.48.8.2', 'DL8.48.8.3')
 TRANSACTION_FLAGS = (
 	'free_trade_zone',
 	'deemed_supply',
@@ -695,10 +696,9 @@ def validate_model(m: UAEInvoice) -> list[str]:
 				rule('IBR-174-AE', f'Line {ln.id}: reverse charge goods need a GTIN (Item barcode)')
 		if ln.item_type_code == 'G' and not ln.hs_code:
 			rule('IBR-ITEM-TYPE', f'Line {ln.id}: goods need an HS code on the Item')
-		elif ln.item_type_code == 'S' and not ln.sac_code:
-			rule('IBR-ITEM-TYPE', f'Line {ln.id}: services need a SAC code on the Item')
-		elif ln.item_type_code == 'B' and not (ln.hs_code and ln.sac_code):
-			rule('IBR-ITEM-TYPE', f'Line {ln.id}: items of type Both need HS and SAC codes on the Item')
+		# PINT AE 1.0.5 (Change 6): the SAC code (BTAE-17) is optional, so Both needs the HS code only
+		elif ln.item_type_code == 'B' and not ln.hs_code:
+			rule('IBR-ITEM-TYPE', f'Line {ln.id}: items of type Both need an HS code on the Item')
 	if q2(sum((ln.net_amount + ln.excise for ln in m.lines), Decimal('0'))) != m.line_extension_amount:
 		rule('IBR-TOTALS', 'Sum of line net amounts does not equal the line extension amount')
 	if q2(sum((s.tax_amount for s in m.tax_subtotals), Decimal('0'))) != m.tax_amount:

@@ -11,11 +11,12 @@ are used by validate_against_xsd() and by the test-suite.
 from __future__ import annotations
 
 import os
+from datetime import date
 from decimal import Decimal
 
 from lxml import etree
 
-from uae_compliance.einvoice.output_model import UAEInvoice, q2
+from uae_compliance.einvoice.output_model import DEFAULT_STANDARD_RATE, UAEInvoice, q2
 
 CUSTOMIZATION_ID = 'urn:peppol:pint:billing-1@ae-1'
 SELF_BILLING_CUSTOMIZATION_ID = 'urn:peppol:pint:selfbilling-1@ae-1'
@@ -24,6 +25,9 @@ SELF_BILLING_PROFILE_ID = 'urn:peppol:bis:selfbilling'
 ENDPOINT_SCHEME = '0235'
 TAX_SCHEME = 'VAT'
 LOCAL_CURRENCY = 'AED'
+# PINT AE / TDD 1.0.5 is mandatory from this day (UAE MoF, published 17 Nov 2026); until then
+# the validator in force is 1.0.4
+PINT_AE_1_0_5_FROM = date(2026, 12, 3)
 
 NS_INVOICE = 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2'
 NS_CREDIT_NOTE = 'urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2'
@@ -63,7 +67,7 @@ def _qty(value: Decimal) -> str:
 	return f'{value.normalize():f}' if value != value.to_integral() else str(int(value))
 
 
-def build_invoice_xml(model: UAEInvoice) -> str:
+def build_invoice_xml(model: UAEInvoice, today: date | None = None) -> str:
 	credit = model.is_credit_note
 	root_ns = NS_CREDIT_NOTE if credit else NS_INVOICE
 	root = etree.Element(
@@ -136,13 +140,16 @@ def build_invoice_xml(model: UAEInvoice) -> str:
 		_cbc(rate, 'CalculationRate', f'{model.exchange_rate:f}')
 
 	# one document allowance per VAT category and rate, so each breakdown is taxed after its
-	# share of the discount (aligned-ibrp-s-08, z-08, e-08, o-08)
+	# share of the discount (aligned-ibrp-s-08, z-08, e-08, o-08); a reverse charge allowance has
+	# the rate 0 under 1.0.4 and a rate above zero under 1.0.5 (aligned-ibrp-ae-06, Change 8)
 	discounts: dict[tuple[str, Decimal], tuple[Decimal, str]] = {}
 	for ln in model.lines:
 		if ln.discount:
 			amount, reason = discounts.get((ln.vat_category, ln.vat_rate), (Decimal('0'), ln.exemption_reason_code))
 			discounts[(ln.vat_category, ln.vat_rate)] = (amount + ln.discount, reason)
 	for (category, rate), (amount, reason) in sorted(discounts.items()):
+		if category == 'AE' and (today or date.today()) >= PINT_AE_1_0_5_FROM:
+			rate = DEFAULT_STANDARD_RATE
 		ac = _cac(root, 'AllowanceCharge')
 		_cbc(ac, 'ChargeIndicator', 'false')
 		_cbc(ac, 'AllowanceChargeReason', model.allowance_reason)

@@ -153,10 +153,9 @@ def item_problems(item):
 	kind = item.uae_item_type_code
 	if kind == 'G' and not item.uae_hs_code:
 		return [_('IBR-ITEM-TYPE: goods need an HS code')]
-	if kind == 'S' and not item.uae_sac_code:
-		return [_('IBR-ITEM-TYPE: services need a SAC code')]
-	if kind == 'B' and not (item.uae_hs_code and item.uae_sac_code):
-		return [_('IBR-ITEM-TYPE: items of type Both need HS and SAC codes')]
+	# PINT AE 1.0.5 (Change 6): the SAC code is optional
+	if kind == 'B' and not item.uae_hs_code:
+		return [_('IBR-ITEM-TYPE: items of type Both need an HS code')]
 	return []
 
 

@@ -175,6 +175,15 @@ class TestPintAeBuilder(FrappeTestCase):
 		self.assertEqual(rates(PINT_AE_1_0_5_FROM - timedelta(days=1)), ('0', '0', '0'))
 		self.assertEqual(rates(PINT_AE_1_0_5_FROM), ('5', '0', '0'))
 
+	def test_issue_time_has_a_two_digit_hour(self):
+		"""xs:time needs hh:mm:ss: an invoice posted before 10 am was sent as '8:05:09' (ibr-119)."""
+		si = make_sales_invoice(submit=False)
+		for posting_time in (timedelta(hours=8, minutes=5, seconds=9), '8:05:09', '08:05:09.123456'):
+			si.posting_time = posting_time
+			xml = build_invoice_xml(build_model(si, get_settings()))
+			self.assertEqual(validate_against_xsd(xml), [], posting_time)
+			self.assertEqual(etree.fromstring(xml.encode()).findtext('cbc:IssueTime', namespaces=NS), '08:05:09')
+
 	def line_category(self, root):
 		return root.find('cac:InvoiceLine/cac:Item/cac:ClassifiedTaxCategory', NS)
 

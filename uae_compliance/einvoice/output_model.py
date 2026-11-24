@@ -17,7 +17,7 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 import frappe
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, get_time
 
 VAT_CATEGORIES = ('S', 'Z', 'E', 'O', 'AE')
 # PINT AE Aligned-TaxExemptionCodes (Art. 46: financial services, residential, bare land, local transport)
@@ -214,7 +214,8 @@ def build_model(si, settings) -> UAEInvoice:
 		id=si.get('name') or '',
 		uuid='',
 		issue_date=posting_date,
-		issue_time=str(si.get('posting_time') or '00:00:00').split('.')[0],
+		# xs:time needs a two-digit hour: str(timedelta) gives '8:44:49' before 10 am (ibr-119)
+		issue_time=get_time(si.get('posting_time') or '00:00:00').strftime('%H:%M:%S'),
 		due_date=_as_date(si.get('due_date')) or posting_date,
 		# only a date before the issue date is reported (ibr-141-ae)
 		tax_point_date=_as_date(si.get('uae_tax_point_date')),

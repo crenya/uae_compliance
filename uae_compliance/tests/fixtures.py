@@ -26,11 +26,15 @@ def ensure(doctype, name, doc):
 
 
 def make_test_masters():
-	ensure(
-		'Fiscal Year',
-		'2026',
-		{'doctype': 'Fiscal Year', 'year': '2026', 'year_start_date': '2026-01-01', 'year_end_date': '2026-12-31'},
-	)
+	# the Frappe 16 test runner may already have made ERPNext's _Test Fiscal Year 2026
+	if not frappe.db.exists('Fiscal Year', {'year_start_date': '2026-01-01'}):
+		ensure(
+			'Fiscal Year',
+			'2026',
+			{'doctype': 'Fiscal Year', 'year': '2026', 'year_start_date': '2026-01-01', 'year_end_date': '2026-12-31'},
+		)
+	# some tests repeat an item on two lines; ERPNext 16 refuses that by default
+	frappe.db.set_single_value('Selling Settings', 'allow_multiple_items', 1)
 	ensure(
 		'Customer Group',
 		'All Customer Groups',

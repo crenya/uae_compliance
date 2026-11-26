@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches:
-      - develop
+      - version-16
   pull_request:
 
 concurrency:
@@ -31,5 +31,5 @@ jobs:
     uses: crenya/crenya_ci/.github/workflows/frappe-app.yml@v1
     with:
       app: uae_compliance
-      frappe_versions: '["version-15"]'
-      draft_frappe_versions: '["version-15"]'
+      frappe_versions: '["version-16"]'
+      draft_frappe_versions: '["version-16"]'

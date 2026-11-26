@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="UAE Compliance">
+  <rect width="64" height="64" rx="14" fill="#00732F"/>
+  <rect width="12" height="64" rx="0" fill="#EF3340"/>
+  <path d="M24 14h18l8 8v28H24z" fill="#FFFFFF"/>
+  <path d="M42 14v8h8" fill="#D4E8DB"/>
+  <path d="M29 30h14M29 36h14M29 42h9" stroke="#00732F" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="47" cy="45" r="8" fill="#000000" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M43.5 45l2.5 2.5 4.5-5" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -37,7 +37,14 @@ class TestReadiness(FrappeTestCase):
 		return bool([p for p in problems if p.startswith(rule)])
 
 	def test_complete_test_company_only_needs_production(self):
-		self.assertEqual([p for p in self.problems() if not p.startswith('Environment is')], [])
+		# customers are not per company: leave out ERPNext's own test customers, which the
+		# Frappe 16 test runner creates without a TRN
+		with patch(SCHEDULER, return_value=False):
+			rows = execute({'company': COMPANY})[1]
+		ours = [
+			row.problem for row in rows if row.document_type != 'Customer' or str(row.document).startswith('_Test UAE')
+		]
+		self.assertEqual([p for p in ours if not p.startswith('Environment is')], [])
 
 	def test_settings_gaps(self):
 		settings = frappe.db.get_value('UAE E-Invoicing Settings', {'company': COMPANY, 'status': 'Active'})

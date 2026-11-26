@@ -1,0 +1,19 @@
+{
+ "app": "uae_compliance",
+ "creation": "2026-11-26 17:23:22.189817",
+ "docstatus": 0,
+ "doctype": "Desktop Icon",
+ "hidden": 0,
+ "icon_type": "App",
+ "idx": 20,
+ "label": "UAE Compliance",
+ "link": "/desk/uae-e-invoicing",
+ "link_type": "External",
+ "logo_url": "/assets/uae_compliance/images/uae_compliance_logo.svg",
+ "modified": "2026-11-26 17:23:22.189817",
+ "modified_by": "Administrator",
+ "name": "UAE Compliance",
+ "owner": "Administrator",
+ "roles": [],
+ "standard": 1
+}

@@ -1,0 +1,39 @@
+{
+ "app": "uae_compliance",
+ "creation": "2026-11-26 17:23:22.189817",
+ "docstatus": 0,
+ "doctype": "Dock",
+ "idx": 0,
+ "items": [
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "receipt",
+   "link_to": "UAE E-Invoicing",
+   "link_type": "Sidebar",
+   "title": "UAE E-Invoicing"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "chart-column",
+   "link_to": "UAE E-Invoicing Reports",
+   "link_type": "Sidebar",
+   "title": "UAE E-Invoicing Reports"
+  },
+  {
+   "added": 0,
+   "hidden": 0,
+   "icon": "settings",
+   "link_to": "UAE E-Invoicing Setup",
+   "link_type": "Sidebar",
+   "title": "UAE E-Invoicing Setup"
+  }
+ ],
+ "modified": "2026-11-26 17:23:22.189817",
+ "modified_by": "Administrator",
+ "name": "uae_compliance",
+ "owner": "Administrator",
+ "standard": 1,
+ "user": ""
+}

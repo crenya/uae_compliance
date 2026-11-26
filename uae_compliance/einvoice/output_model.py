@@ -11,7 +11,6 @@ PINT AE / UAE MoF mandatory-field requirements and are reported as a list of
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -390,29 +389,34 @@ def _as_date(value):
 
 
 def _line_excise(si, excise_account: str) -> dict[int, Decimal]:
-	"""Excise Tax per line index, from ERPNext's per-item breakdown of the excise rows; an item on
-	several lines shares its excise in proportion to their net amounts."""
+	"""Excise Tax per line index. ERPNext 16 gives each tax row's amount per invoice line in
+	company currency: in memory while the invoice is computed, then in its Item Wise Tax
+	Detail rows."""
 	if not excise_account:
 		return {}
 	items = list(si.get('items') or [])
-	by_item: dict[str, float] = {}
-	for tax in si.get('taxes') or []:
-		if tax.get('account_head') != excise_account:
-			continue
-		detail = tax.get('item_wise_tax_detail') or '{}'
-		for key, value in (json.loads(detail) if isinstance(detail, str) else detail).items():
-			amount = value[1] if isinstance(value, list | tuple) else (value or {}).get('tax_amount', 0)
-			by_item[key] = by_item.get(key, 0) + flt(amount)
-	excise = {}
+	excise_rows = {tax.get('name') for tax in si.get('taxes') or [] if tax.get('account_head') == excise_account}
+	if not excise_rows:
+		return {}
+	by_line: dict[int, float] = {}
+	computed = si.get('_item_wise_tax_details')
 	for idx, item in enumerate(items, start=1):
-		key = item.get('item_code') or item.get('item_name')
-		if key not in by_item:
-			continue
-		same = [row for row in items if (row.get('item_code') or row.get('item_name')) == key]
-		total = sum(abs(flt(row.get('net_amount'))) for row in same) or len(same)
-		share = (abs(flt(item.get('net_amount'))) or 1) / total
-		excise[idx] = q2(abs(by_item[key]) * share)
-	return excise
+		if computed:
+			amount = sum(
+				flt(detail.amount)
+				for detail in computed
+				if (detail.item is item or (item.get('name') and detail.item.get('name') == item.get('name')))
+				and detail.tax.get('account_head') == excise_account
+			)
+		else:
+			amount = sum(
+				flt(detail.get('amount'))
+				for detail in si.get('item_wise_tax_details') or []
+				if detail.get('item_row') == item.get('name') and detail.get('tax_row') in excise_rows
+			)
+		if amount:
+			by_line[idx] = amount / (flt(si.get('conversion_rate')) or 1)
+	return {idx: q2(abs(amount)) for idx, amount in by_line.items()}
 
 
 def _standard_rate(si, excise_account: str = '') -> Decimal:

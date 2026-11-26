@@ -1,6 +1,6 @@
 {
  "app": "uae_compliance",
- "creation": "2026-11-26 17:23:22.189817",
+ "creation": "2026-11-26 17:59:54.145317",
  "docstatus": 0,
  "doctype": "Dock",
  "idx": 0,
@@ -30,7 +30,7 @@
    "title": "UAE E-Invoicing Setup"
   }
  ],
- "modified": "2026-11-26 17:23:22.189817",
+ "modified": "2026-11-26 17:59:54.145317",
  "modified_by": "Administrator",
  "name": "uae_compliance",
  "owner": "Administrator",

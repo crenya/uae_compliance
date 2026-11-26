@@ -7,3 +7,4 @@
 uae_compliance.patches.hand_e_invoicing_sync_page_back
 uae_compliance.patches.v1_0.rename_workspace_to_e_invoicing
 uae_compliance.patches.v1_0.siaf_invoice_doctype
+uae_compliance.patches.v16_0.remove_e_invoicing_workspace

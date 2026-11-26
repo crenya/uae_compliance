@@ -1,6 +1,6 @@
 {
  "app": "uae_compliance",
- "creation": "2026-11-26 17:23:22.189817",
+ "creation": "2026-11-26 17:59:54.145317",
  "docstatus": 0,
  "doctype": "Sidebar",
  "header_icon": "settings",
@@ -107,7 +107,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-26 17:23:22.189817",
+ "modified": "2026-11-26 17:59:54.145317",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing Setup",

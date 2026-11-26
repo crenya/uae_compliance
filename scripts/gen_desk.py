@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import re
+from urllib.parse import quote
 
 SPEC = {
 	'app': 'uae_compliance',
@@ -20,8 +21,8 @@ SPEC = {
 			'module': 'UAE Compliance',
 			'icon': 'receipt',
 			'items': [
-				('workspace', 'Home', 'E-Invoicing', 'house'),
-				('dashboard', 'Dashboard', 'UAE E-Invoicing Overview', 'layout-dashboard'),
+				('dashboard', 'Overall Integration Dashboard', 'UAE E-Invoicing Overview', 'layout-dashboard'),
+				('doctype', 'E-Invoicing Settings', 'UAE E-Invoicing Settings', 'settings'),
 				('doctype', 'Sales Invoice', 'Sales Invoice', 'file-text'),
 				('doctype', 'Purchase Invoice', 'Purchase Invoice', 'file-input'),
 				('doctype', 'E-Invoices', 'UAE Sales Invoice Additional Fields', 'file-check'),
@@ -155,6 +156,18 @@ def rows(items):
 	]
 
 
+def landing_route(rail):
+	"""Where the tile opens: the first sidebar's first link, as the desk resolves it."""
+	kind, _label, target = next(it for it in rail['items'] if it[0] != 'section')[:3]
+	if kind == 'dashboard':
+		return '/desk/dashboard-view/' + quote(target)
+	if kind == 'report':
+		return '/desk/query-report/' + quote(target)
+	if kind == 'url':
+		return target
+	return '/desk/' + slug(target)
+
+
 def main():
 	bad = [r['title'] for r in SPEC['rail'] if re.search(r'[/?#%\\]', r['title'])]
 	assert not bad, f'unroutable characters in titles: {bad}'
@@ -183,7 +196,7 @@ def main():
 	)
 	dump(f"{ROOT}/dock/{SPEC['app']}/{SPEC['app']}.json", dock)
 
-	first_url = '/desk/' + slug(SPEC['rail'][0]['title'])
+	first_url = landing_route(SPEC['rail'][0])
 	for n, t in enumerate(SPEC['tiles']):
 		tile = meta('Desktop Icon', t['label'])
 		tile.update(

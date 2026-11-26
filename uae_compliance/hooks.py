@@ -51,7 +51,7 @@ add_to_apps_screen = [
 		'name': app_name,
 		'logo': '/assets/uae_compliance/images/uae_compliance_logo.svg',
 		'title': app_title,
-		'route': '/desk/uae-e-invoicing',
+		'route': '/desk/dashboard-view/UAE%20E-Invoicing%20Overview',
 	}
 ]
 

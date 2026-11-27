@@ -1,6 +1,6 @@
 {
  "app": "uae_compliance",
- "creation": "2026-11-26 17:59:54.145317",
+ "creation": "2026-11-27 08:59:11.201710",
  "docstatus": 0,
  "doctype": "Desktop Icon",
  "hidden": 0,
@@ -10,7 +10,7 @@
  "link": "/desk/dashboard-view/UAE%20E-Invoicing%20Overview",
  "link_type": "External",
  "logo_url": "/assets/uae_compliance/images/uae_compliance_logo.svg",
- "modified": "2026-11-26 17:59:54.145317",
+ "modified": "2026-11-27 08:59:11.201710",
  "modified_by": "Administrator",
  "name": "UAE Compliance",
  "owner": "Administrator",

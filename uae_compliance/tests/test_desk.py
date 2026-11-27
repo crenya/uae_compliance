@@ -1,7 +1,7 @@
 # Copyright (c) 2026, sammish and contributors
 # For license information, please see license.txt
 
-"""Frappe 16 desk: the Overall Integration Dashboard replaces the E-Invoicing workspace (Home)."""
+"""Frappe 16 desk: the Dashboard replaces the E-Invoicing workspace (Home)."""
 
 import json
 
@@ -20,11 +20,11 @@ def sidebar_items(title):
 
 
 class TestDesk(FrappeTestCase):
-	def test_the_app_opens_on_the_overall_integration_dashboard(self):
+	def test_the_app_opens_on_the_dashboard(self):
 		first = sidebar_items('UAE E-Invoicing')[0]
 		self.assertEqual(
 			(first['label'], first['link_type'], first['link_to']),
-			('Overall Integration Dashboard', 'Dashboard', DASHBOARD),
+			('Dashboard', 'Dashboard', DASHBOARD),
 		)
 		self.assertFalse([item for item in sidebar_items('UAE E-Invoicing') if item.get('link_type') == 'Workspace'])
 		[app] = frappe.get_hooks('add_to_apps_screen', app_name='uae_compliance')

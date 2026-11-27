@@ -8,7 +8,7 @@ WORKSPACES = ('E-Invoicing', 'UAE E-Invoicing')
 
 
 def execute():
-	"""On Frappe 16 the UAE E-Invoicing sidebars and the Overall Integration Dashboard replace
+	"""On Frappe 16 the UAE E-Invoicing sidebars and the Dashboard replace
 	the E-Invoicing workspace (its Home page)."""
 	for workspace in WORKSPACES:
 		if frappe.db.exists('Workspace', workspace):

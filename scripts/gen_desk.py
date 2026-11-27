@@ -21,7 +21,7 @@ SPEC = {
 			'module': 'UAE Compliance',
 			'icon': 'receipt',
 			'items': [
-				('dashboard', 'Overall Integration Dashboard', 'UAE E-Invoicing Overview', 'layout-dashboard'),
+				('dashboard', 'Dashboard', 'UAE E-Invoicing Overview', 'layout-dashboard'),
 				('doctype', 'E-Invoicing Settings', 'UAE E-Invoicing Settings', 'settings'),
 				('doctype', 'Sales Invoice', 'Sales Invoice', 'file-text'),
 				('doctype', 'Purchase Invoice', 'Purchase Invoice', 'file-input'),

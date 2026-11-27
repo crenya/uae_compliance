@@ -1,6 +1,6 @@
 {
  "app": "uae_compliance",
- "creation": "2026-11-26 17:59:54.145317",
+ "creation": "2026-11-27 08:59:11.201710",
  "docstatus": 0,
  "doctype": "Sidebar",
  "header_icon": "receipt",
@@ -17,7 +17,7 @@
    "indent": 0,
    "is_default_module": 0,
    "keep_closed": 0,
-   "label": "Overall Integration Dashboard",
+   "label": "Dashboard",
    "link_to": "UAE E-Invoicing Overview",
    "link_type": "Dashboard",
    "open_in_new_tab": 0,
@@ -244,7 +244,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-11-26 17:59:54.145317",
+ "modified": "2026-11-27 08:59:11.201710",
  "modified_by": "Administrator",
  "module": "UAE Compliance",
  "name": "UAE E-Invoicing",
